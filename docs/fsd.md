@@ -3,7 +3,7 @@
 Each rule names its wish from the business requirements (B-1 to B-12).
 
 - Parts are given by part number. **Text in bold quotes is exactly what the customer reads.**
-- "No warning" means that the page shows none of the texts of R-01 to R-05, R-12 and R-17.
+- "No warning" means that the page shows none of the texts of R-01 to R-05, R-12 and R-17. On the build page this is about the chosen parts; the lists can still show texts next to other parts (R-07).
 - A fit check runs only when all the parts it compares are there; until then the page says nothing about it.
 - We do not check the motherboard against the case: MB-0204 with CASE-0501 gives no warning and can be ordered.
 

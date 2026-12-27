@@ -1,3 +1,5 @@
+import re
+from html import unescape
 from html.parser import HTMLParser
 from unittest import mock
 
@@ -5,8 +7,8 @@ from django.urls import reverse
 from oscar.core.loading import get_model
 
 from demoparts.tests.base import (
-    GOOD_BUILD, R01_START, R01_TEXT, R02_START, R02_TEXT, R03_START, R03_TEXT,
-    R04_START, R04_TEXT, R05_START, R05_TEXT, Product, ShopTestCase, StockRecord)
+    GOOD_BUILD, R01_TEXT, R02_TEXT, R03_TEXT, R04_TEXT, R05_TEXT, Product,
+    ShopTestCase, StockRecord)
 
 PLACES = (
     'processor', 'motherboard', 'memory', 'graphics card', 'case', 'power supply')
@@ -116,17 +118,42 @@ class BuildPageTests(ShopTestCase):
             self.page, f"<p>Still missing: {', '.join(names)}.</p>", html=True)
 
     def assert_problems(self, *texts, css='problem'):
-        """The page shows these texts in this style, once each, and no other."""
-        self.assertEqual(len(self.page.context['fit_problems']), len(texts))
-        for text in texts:
-            self.assertContains(
-                self.page, f'<p class="{css}">{text}</p>', count=1, html=True)
-            self.assertContains(self.page, text, count=1)
+        """Above the drawing are these texts in this style, and no other.
+
+        The lists can show texts next to other parts (R-07).
+        """
+        self.assertCountEqual(self.shown_problems(), [(css, text) for text in texts])
 
     def assert_no_problems(self):
-        self.assertEqual(self.page.context['fit_problems'], [])
-        for start in (R01_START, R02_START, R03_START, R04_START, R05_START):
-            self.assertNotContains(self.page, start)
+        self.assertEqual(self.shown_problems(), [])
+
+    def shown_problems(self):
+        """(class, text) of every text above the drawing."""
+        above = self.page.content.decode().split('<div class="mat">')[0]
+        return [
+            (css, unescape(text)) for css, text
+            in re.findall(r'<p class="(problem[^"]*)">(.*?)</p>', above, re.S)]
+
+    def listed(self):
+        """{part number: (address, "Sold out" or '', [(class, text), ...])}"""
+        [html] = re.findall(
+            r'<ul class="parts">(.*?)</ul>', self.page.content.decode(), re.S)
+        parts = {}
+        for item in re.findall(r'<li>(.*?)</li>', html, re.S):
+            [sku] = re.findall(r'<span class="no">(.*?)</span>', item)
+            [(address, _, _)] = Links(item).links
+            parts[sku] = (
+                address,
+                ''.join(re.findall(r'<span class="tag">(.*?)</span>', item)),
+                [(css, unescape(text)) for css, text
+                 in re.findall(r'<span class="(why[^"]*)">(.*?)</span>', item)])
+        return parts
+
+    def reasons(self):
+        """{part number: [text, ...]} for the parts in the list with a text."""
+        return {
+            sku: [text for _, text in texts]
+            for sku, (_, _, texts) in self.listed().items() if texts}
 
     def test_r01_to_r05_good_build_has_no_warning(self):
         self.assert_no_problems()
@@ -198,6 +225,91 @@ class BuildPageTests(ShopTestCase):
         self.choose('MB-0202')
         self.assert_build('CPU-0103', 'MB-0202', 'RAM-0301')
         self.assert_no_problems()
+
+    def test_r07_motherboards_that_do_not_fit_have_the_reason(self):
+        self.choose('CPU-0101')
+        self.open('motherboard')
+        self.assertEqual(
+            list(self.listed()), [f'MB-020{number}' for number in range(1, 7)])
+        board = 'ASUS PRIME B650M-A AX II'
+        self.assertEqual(self.reasons(), {
+            'MB-0202': [R01_TEXT],
+            'MB-0204': [R01_TEXT.replace(board, 'ASUS PRIME B850-PLUS WIFI')],
+            'MB-0206': [R01_TEXT.replace(board, 'ASUS ROG STRIX B850-I GAMING WIFI')],
+        })
+        self.assertEqual(self.listed()['MB-0202'][2], [('why', R01_TEXT)])
+        self.assert_no_problems()
+
+    def test_r07_part_that_does_not_fit_can_be_chosen(self):
+        self.choose('CPU-0101', 'MB-0202')
+        self.assert_build('CPU-0101', 'MB-0202')
+        self.assert_problems(R01_TEXT)
+        self.assertEqual(self.reasons()['MB-0202'], [R01_TEXT])
+        self.click()
+        self.assert_cart(CPU_0101=1, MB_0202=1)
+
+    def test_r07_part_is_not_compared_with_the_one_it_replaces(self):
+        self.choose('CPU-0101', 'MB-0202')
+        self.assertNotIn('MB-0201', self.reasons())
+
+    def test_r07_only_the_reasons_about_the_part_itself(self):
+        self.choose('CPU-0101', 'MB-0202')
+        self.open('graphics card')
+        self.assert_problems(R01_TEXT)
+        self.assertEqual(self.reasons(), {})
+
+    def test_r07_reasons_of_other_rules_in_the_lists(self):
+        self.choose('MB-0201')
+        self.open('memory')
+        self.assertEqual(set(self.reasons()), {'RAM-0302', 'RAM-0304'})
+        self.assertEqual(self.reasons()['RAM-0302'], [R02_TEXT])
+        self.choose('CPU-0102', 'GPU-0401')
+        self.open('case')
+        self.assertEqual(set(self.reasons()), {'CASE-0501', 'CASE-0505'})
+        self.assertEqual(self.reasons()['CASE-0501'], [R03_TEXT])
+        self.open('power supply')
+        self.assertEqual(self.reasons(), {'PSU-0601': [R04_TEXT]})
+
+    def test_r05_unknown_value_shows_next_to_the_part(self):
+        self.clear_value('CASE-0503', 'max_gpu_length_mm')
+        self.open('case')
+        self.assertEqual(self.reasons(), {})
+        self.choose('GPU-0401')
+        self.open('case')
+        self.assert_no_problems()
+        self.assertEqual(self.listed()['CASE-0503'][2], [('why unknown', R05_TEXT)])
+        self.assertEqual(
+            [sku for sku, texts in self.reasons().items() if R05_TEXT in texts],
+            ['CASE-0503'])
+
+    def sell_out(self, sku):
+        StockRecord.objects.filter(partner_sku=sku).update(num_in_stock=0)
+
+    def test_r16_sold_out_part_cannot_be_chosen(self):
+        self.sell_out('MB-0201')
+        self.open('motherboard')
+        parts = self.listed()
+        self.assertEqual(len(parts), 6)
+        self.assertEqual(parts.pop('MB-0201'), (None, 'Sold out', []))
+        for sku, (address, sold_out, _) in parts.items():
+            self.assertIn(sku, address)
+            self.assertEqual(sold_out, '')
+
+    def test_r16_sold_out_part_that_does_not_fit_has_both_texts(self):
+        self.sell_out('MB-0201')
+        self.choose('CPU-0103')
+        self.open('motherboard')
+        self.assertEqual(self.listed()['MB-0201'], (None, 'Sold out', [(
+            'why',
+            'The processor does not fit the motherboard: AMD Ryzen 5 7600 needs '
+            'socket AM5, ASUS PRIME B760M-A AX has socket LGA1700.')]))
+
+    def test_r16_part_sold_out_after_the_choice_stays_in_the_build(self):
+        self.choose('MB-0201')
+        self.sell_out('MB-0201')
+        self.open('motherboard')
+        self.assert_build('MB-0201')
+        self.assertEqual(self.listed()['MB-0201'], (None, 'Sold out', []))
 
     def test_r06_total_changes_with_every_part(self):
         self.assert_total('$0.00')

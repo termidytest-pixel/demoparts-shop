@@ -46,6 +46,11 @@
 .build-page .part[aria-current] { border-color:var(--mat); background:#e1efe6; }
 .build-page .part .name { font-weight:600; }
 .build-page .part .facts { color:var(--soft); font-size:14px; }
+.build-page .part .why { grid-column:1/-1; color:var(--bad); font-size:14px; margin-top:5px; }
+.build-page .part .why.unknown { color:var(--ink); }  /* R-05, not red */
+.build-page .part[aria-disabled] { background:none; border:2px dashed #a9b8b0; cursor:not-allowed; }
+.build-page .part[aria-disabled] .name { color:var(--soft); }
+.build-page .part .tag { font-size:14px; font-weight:700; text-align:right; }
 
 .build-page .pay { position:sticky; bottom:0; background:var(--ink); color:#fff; }
 .build-page .pay > div { max-width:1232px; margin:auto; padding:14px 24px; display:flex; justify-content:flex-end; align-items:center; gap:28px; }
