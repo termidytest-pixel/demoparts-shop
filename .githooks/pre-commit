@@ -1,0 +1,7 @@
+#!/bin/sh
+# Turned on once per clone: git config core.hooksPath .githooks
+if [ ! -x .venv/bin/python ]; then
+    echo "Commit stopped: there is no .venv here, so nothing can be checked. See CLAUDE.md." >&2
+    exit 1
+fi
+exec .venv/bin/python .claude/hooks/before_commit.py
