@@ -39,12 +39,13 @@ Each rule names its wish from the business requirements (B-1 to B-12).
 
 ## Build page
 
-**R-06 (B-1) One page, six places, one click.** Processor, motherboard, memory, graphics card, case, power supply: one part in each, filled in any order. The total changes with every part. The part number is next to every part, in the lists and under **"Your build"**. **"Remove"** next to every chosen part empties its place. One click puts the chosen parts in the cart, in place of what was there; the page says so next to the button before the click. While no part is chosen, the button cannot be clicked.
-*Checked:* build page.
+**R-06 (B-1) One page, six places, one click.** Processor, motherboard, memory, graphics card, case, power supply: one part in each, filled in any order. The total changes with every part. The part number is next to every part, in the lists and under **"Your build"**. **"Remove"** next to every chosen part empties its place. One click puts the chosen parts in the cart, in place of what was there; the page says so next to the button before the click. While no part is chosen, the button cannot be clicked. The link **"Build your PC"** in the shop menu opens the page. It is on every page that has this menu.
+*Checked:* build page; the link on every page with the shop menu.
 - CASE-0502 first, then CPU-0101: **"Total: $253.99"**. Add the rest of the good build: **"Total: $972.96"**. A price or a total over a thousand has a comma: with GPU-0401 in place of GPU-0402, **"Total: $2,823.95"**. Go back to GPU-0402. Click **"Put the build in the cart"**: the cart has these six parts, one of each.
 - The same with CPU-0103 already in the cart: **"Your cart is not empty. This build will replace the parts in it."** After the click the cart has only the good build. With an empty cart there is no such text.
 - CPU-0101 and MB-0202 are chosen, the R-01 text is on the page. Click **"Remove"** next to MB-0202: the motherboard place is empty, the R-01 text is gone, **"Total: $194.00"** and **"Still missing: motherboard, memory, graphics card, case, power supply."** MB-0202 is still in the list and can be chosen again.
 - No part is chosen and CPU-0103 is in the cart: **"Put the build in the cart"** cannot be clicked, and the cart keeps CPU-0103. Choose CPU-0101: it can be clicked. Click **"Remove"** next to CPU-0101: it cannot be clicked again.
+- On the page of CPU-0101 and in the cart, click **"Build your PC"** in the menu: the build page opens.
 
 **R-07 (B-2) Parts that do not fit stay in the list and can be chosen.** The reason is next to the part, in the words of R-01 to R-04. A part is compared with the parts in the other places. A part can also be sold out: then it has both texts and cannot be chosen (R-16).
 *Checked:* build page.
