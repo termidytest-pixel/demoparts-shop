@@ -16,6 +16,9 @@ from oscar.core.loading import get_class
 shop_log = logging.getLogger('demoparts.shop_log')
 logger = logging.getLogger('demoparts.shop_log_errors')  # not a child of shop_log
 
+# Where the session keeps the last answer that log_fit_answer() wrote.
+LAST_ANSWER = 'shop_log_last_answer'
+
 
 class UtcFormatter(logging.Formatter):
     converter = time.gmtime
@@ -32,24 +35,36 @@ def never_stops_the_shop(write):
 
 
 @never_stops_the_shop
-def log_fit_answer(where, basket, problems):
-    """Write what the fit check told this customer, one line for each problem."""
+def log_fit_answer(where, basket, problems, session=None):
+    """Write what the fit check told this customer, one line for each problem.
+
+    With a session, an answer is written again only after it or the cart changed:
+    the checkout asks many times for one order.
+    """
     # A new query, as in check_basket(): a part removed just now is not counted.
     skus = get_skus(basket.all_lines().select_related('product'))
     if not skus:
         return
     order = get_class('order.utils', 'OrderNumberGenerator')().order_number(basket)
+    cart = ','.join(skus)
+    if session is not None:
+        answer = [order, cart, *([p.rule, p.reason] for p in problems)]
+        if session.get(LAST_ANSWER) == answer:
+            return
     if not problems:
         write_line(
             order=order, where=where, rule=None, result='ok',
-            parts=','.join(skus), reason='no problem found')
+            parts=cart, reason='no problem found')
     for problem in problems:
         write_line(
+            logging.ERROR if problem.rule == 'R-17' else logging.INFO,
             order=order, where=where, rule=problem.rule,
             result='blocked' if problem.stops_order else 'not_checked',
-            # A broken check (R-17) is about no single part, so name them all.
-            parts=','.join([part.sku for part in problem.parts] or skus),
-            reason=problem.reason)
+            # A broken check (R-17) is about no single part.
+            parts=','.join(part.sku for part in problem.parts) or None,
+            cart=cart, reason=problem.reason)
+    if session is not None:
+        session[LAST_ANSWER] = answer
 
 
 @never_stops_the_shop
@@ -80,8 +95,8 @@ def get_skus(lines):
         for _ in range(line.quantity)]
 
 
-def write_line(**fields):
-    shop_log.info('%s', ' '.join(
+def write_line(level=logging.INFO, **fields):
+    shop_log.log(level, '%s', ' '.join(
         f'{name}={to_text(name, value)}' for name, value in fields.items()))
 
 

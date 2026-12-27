@@ -17,7 +17,8 @@ class CheckoutSessionMixin(CoreCheckoutSessionMixin):
         """
         super().check_basket_is_valid(request)
         problems = check_basket(request.basket)
-        log_fit_answer("checkout", request.basket, problems)
+        log_fit_answer(
+            "checkout", request.basket, problems, session=request.session)
         rules = {problem.rule for problem in problems if problem.stops_order}
         if rules & {"R-12", "R-17"}:
             # Never together with the text of R-11, even if parts do not fit too.
