@@ -19,6 +19,7 @@ from oscar.core.utils import slugify
 
 from demoparts.compat import (
     CASE, GRAPHICS_CARD, MEMORY, MOTHERBOARD, POWER_SUPPLY, PROCESSOR)
+from demoparts.shop_log import log_import
 
 Category = get_model('catalogue', 'Category')
 Partner = get_model('partner', 'Partner')
@@ -104,11 +105,14 @@ class Command(BaseCommand):
             rows = list(csv.DictReader(f))
 
         created_count = 0
+        changes = []
         with transaction.atomic():
             partner, _ = Partner.objects.update_or_create(
                 code='demoparts', defaults={'name': 'DemoParts'})
             for row in rows:
-                created_count += self.load(row, partner)
+                created_count += self.load(row, partner, changes)
+        # Not earlier: a failed import changes nothing.
+        log_import(path, changes)
 
         # Saving a product indexes it before its category and price are saved,
         # so index the products again now that everything is in place.
@@ -133,7 +137,11 @@ class Command(BaseCommand):
                     f'"{category.name}". If you do not need it, delete it on '
                     'the staff pages.'))
 
-    def load(self, row, partner):
+    def load(self, row, partner, changes):
+        """Create or update one part, and add what changed to changes.
+
+        A change is (SKU, value, old, new); for a new part, (SKU, None, None, None).
+        """
         sku = row['sku']
         if row['category'] not in CATEGORIES:
             raise CommandError(f"{sku}: unknown category {row['category']!r}")
@@ -157,16 +165,20 @@ class Command(BaseCommand):
         created = product is None
         if created:
             product = Product(upc=sku)
+            changes.append((sku, None, None, None))
+        old = {} if created else self.read_values(product)
         product.product_class = product_class
         title = full_name(row['maker'], row['product_name'])
         if product.title != title:
             product.title = title
             product.slug = ''  # Oscar builds a new one from the title
+        new = {'kind': type_slug, 'title': title}
         for code, _, kind in attributes:
             value = row[code] or None
             if value and kind == 'integer':
                 value = int(value)
             setattr(product.attr, code, value)
+            new[code] = value
         product.full_clean(exclude=['slug'])
         product.save()
 
@@ -182,6 +194,21 @@ class Command(BaseCommand):
                 'num_in_stock': INITIAL_STOCK,
             })
         if not new_stock:
-            stock.price = Decimal(row['price_usd'])
+            old['price_usd'] = stock.price
+            new['price_usd'] = stock.price = Decimal(row['price_usd'])
             stock.save()
+        if not created:
+            changes.extend(
+                (sku, name, old.get(name), value) for name, value in new.items()
+                if old.get(name) != value)
         return created
+
+    @staticmethod
+    def read_values(product):
+        """Return what the shop has now, straight from the database."""
+        return {
+            'kind': product.product_class.slug,
+            'title': product.title,
+            **{value.attribute.code: value.value
+               for value in product.attribute_values.select_related('attribute')},
+        }

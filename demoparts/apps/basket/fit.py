@@ -22,6 +22,7 @@ CHECK_IS_BROKEN = Problem(
         'check out. Please try again later.'),
     parts=(),
     stops_order=True,
+    reason='the check is broken',
 )
 
 
@@ -77,6 +78,7 @@ def to_part(product, quantity=1):
         kind=product.get_product_class().slug,
         name=product.get_title(),
         quantity=quantity,
+        sku=product.upc or '',
         # Oscar raises an error for a value that a product does not have; the
         # module expects None.
         data={code: getattr(product.attr, code, None) for code in FIT_ATTRIBUTES},

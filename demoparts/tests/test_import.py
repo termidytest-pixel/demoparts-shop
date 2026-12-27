@@ -1,6 +1,14 @@
+import csv
+import tempfile
+from io import StringIO
+from pathlib import Path
+
+from django.conf import settings
+from django.core.management import CommandError, call_command
 from django.urls import reverse
 
-from demoparts.tests.base import Category, Product, ProductClass, ShopTestCase
+from demoparts.tests.base import (
+    Category, Product, ProductClass, ShopTestCase, StockRecord)
 
 SIX_KINDS = [
     'processor', 'motherboard', 'memory', 'graphics-card', 'case', 'power-supply']
@@ -94,3 +102,63 @@ class ImportCategoryTests(ShopTestCase):
         output = self.import_parts()
         self.assert_categories(one_category)
         self.assertNotIn('looks like a copy', output)
+
+
+class ImportLogTests(ShopTestCase):
+    def import_changed(self, change):
+        """Import a changed copy of the parts and return the log lines."""
+        with (settings.BASE_DIR / 'data' / 'parts.csv').open(
+                newline='', encoding='utf-8-sig') as f:
+            rows = {row['sku']: row for row in csv.DictReader(f)}
+        change(rows)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'new parts.csv'
+            with path.open('w', newline='', encoding='utf-8') as f:
+                writer = csv.DictWriter(f, rows['CPU-0101'])
+                writer.writeheader()
+                writer.writerows(rows.values())
+            with self.new_log_lines() as lines:
+                try:
+                    call_command('import_parts', path, stdout=StringIO())
+                except CommandError as error:
+                    self.error = error
+        return lines
+
+    def test_r00_import_logs_changed_values(self):
+        old_price = StockRecord.objects.get(partner_sku='MB-0201').price
+
+        def change(rows):
+            rows['CASE-0501']['max_gpu_length_mm'] = '358'
+            rows['MB-0201']['price_usd'] = '1.50'
+            rows['RAM-0301']['memory_type'] = ''
+        self.assertCountEqual(self.import_changed(change), [
+            'part=CASE-0501 value=max_gpu_length_mm old=338 new=358 '
+            'file="new parts.csv"',
+            f'part=MB-0201 value=price_usd old={old_price} new=1.50 '
+            'file="new parts.csv"',
+            'part=RAM-0301 value=memory_type old=DDR5 new=- file="new parts.csv"'])
+
+    def test_r00_import_logs_a_value_changed_by_staff(self):
+        self.set_length('GPU-0401', 300)
+        with self.new_log_lines() as lines:
+            self.import_parts()
+        self.assertEqual(lines, [
+            'part=GPU-0401 value=length_mm old=300 new=348 file=data/parts.csv'])
+
+    def test_r00_import_without_changes_logs_nothing(self):
+        with self.new_log_lines() as lines:
+            self.import_parts()
+        self.assertEqual(lines, [])
+
+    def test_r00_new_part_is_logged_once(self):
+        def change(rows):
+            rows['CPU-0999'] = {**rows['CPU-0101'], 'sku': 'CPU-0999'}
+        self.assertEqual(self.import_changed(change), [
+            'part=CPU-0999 result=created file="new parts.csv"'])
+
+    def test_r00_failed_import_logs_nothing(self):
+        def change(rows):
+            rows['CPU-0101']['price_usd'] = '1.50'
+            rows['PSU-0601']['category'] = 'cable'
+        self.assertEqual(self.import_changed(change), [])
+        self.assertIn('unknown category', str(self.error))

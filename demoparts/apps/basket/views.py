@@ -6,12 +6,14 @@ from oscar.apps.basket.views import BasketView as CoreBasketView
 
 from demoparts.apps.basket.fit import check_basket
 from demoparts.build.parts import PLACES, build_address, get_open_kind, get_parts
+from demoparts.shop_log import log_fit_answer
 
 
 class BasketView(CoreBasketView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["fit_problems"] = check_basket(self.request.basket)
+        log_fit_answer("cart", self.request.basket, context["fit_problems"])
         return context
 
 

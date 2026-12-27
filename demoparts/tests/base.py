@@ -1,4 +1,5 @@
 """Shared setup: the real catalogue, and a customer who uses the shop's pages."""
+import logging
 import tempfile
 from contextlib import contextmanager
 from decimal import Decimal
@@ -77,6 +78,16 @@ class ShopTestCase(TestCase):
         patcher.start()
         cls.addClassCleanup(patcher.stop)
         connections.reload('default')
+        # And out of the real shop log.
+        cls.log_path = Path(folder.name) / 'shop.log'
+        shop_log = logging.getLogger('demoparts.shop_log')
+        [real] = shop_log.handlers
+        handler = logging.FileHandler(cls.log_path, encoding='utf-8', delay=True)
+        handler.setFormatter(real.formatter)
+        patcher = mock.patch.object(shop_log, 'handlers', [handler])
+        patcher.start()
+        cls.addClassCleanup(handler.close)
+        cls.addClassCleanup(patcher.stop)
         super().setUpClass()
 
     @classmethod
@@ -93,6 +104,23 @@ class ShopTestCase(TestCase):
         output = StringIO()
         call_command('import_parts', verbosity=0, stdout=output)
         return output.getvalue()
+
+    @contextmanager
+    def new_log_lines(self):
+        """Yield a list; at the end it has the shop log lines written meanwhile.
+
+        The time is checked and left out.
+        """
+        def read():
+            if not self.log_path.exists():
+                return []
+            return self.log_path.read_text(encoding='utf-8').splitlines()
+        before = len(read())
+        lines = []
+        yield lines
+        for line in read()[before:]:
+            self.assertRegex(line, r'^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ INFO ')
+            lines.append(line.split(' INFO ', 1)[1])
 
     def create_cable(self):
         """Sell a product that is not one of the six kinds."""
