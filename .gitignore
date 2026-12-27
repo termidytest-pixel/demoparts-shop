@@ -7,3 +7,5 @@ whoosh_index/
 staticfiles/
 .claude/worktrees/
 .playwright-mcp/
+.mypy_cache/
+.ruff_cache/

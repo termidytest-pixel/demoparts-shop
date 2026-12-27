@@ -1,0 +1,41 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(git commit *--no-verify*)",
+      "Bash(git commit -n *)",
+      "Bash(git commit * -n *)",
+      "Bash(git commit * -n)",
+      "Bash(*hooksPath*)",
+      "Bash(*TESTS_MAY_CHANGE*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PROJECT_DIR}/.venv/bin/python",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/before_edit.py"],
+            "timeout": 30,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PROJECT_DIR}/.venv/bin/python",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/after_edit.py"],
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -26,7 +26,21 @@ python manage.py test demoparts.tests.test_cart.CartFitTests.test_r09_old_notice
 python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt -r tools/requirements.txt
 ```
 
-No linter is configured.
+```sh
+# Hooks: turn on the commit check once per clone, then try every hook with a bad and a good action
+.venv/bin/pip install -r tools/requirements.txt
+git config core.hooksPath .githooks
+.venv/bin/python .claude/hooks/try_hooks.py        # or one of them: try_hooks.py key
+```
+
+## Hooks
+
+The scripts are in `.claude/hooks/`, started by `.claude/settings.json` and `.githooks/pre-commit`.
+
+- **After an edit** of a Python file, ruff and mypy check that file (settings in `pyproject.toml`). Correct what your edit caused. The type errors about `Product` in `demoparts/build/parts.py` are old false alarms: mypy does not understand `get_model`.
+- **Stopped at the edit and at the commit**: a change in `.venv`, and a change to a `test_*` function that is already on `main`. Add a new test instead. When a rule itself changes, the architect changes the test and commits with `TESTS_MAY_CHANGE=1`.
+- **Stopped at the commit**: a key in an added line. Read keys from the environment.
+- Never go around a hook. If one is wrong, say so and stop.
 
 ## Team rules
 
