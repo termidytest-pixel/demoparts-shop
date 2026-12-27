@@ -33,6 +33,12 @@ No linter is configured.
 - **Plan first**: before changing code for a ticket, show the plan and wait for a yes, so that we can correct the direction before the code exists.
 - **Guest and signed in**: test every "Place order" case both as a guest and as a signed-in customer, because R-11 asks for both and they reach that button by different paths.
 
+## What Claude may do
+
+- **Without asking**: run the tests and `manage.py check`, and read git (`status`, `log`, `diff`, `show`).
+- **After a question**: `git push`, installing packages, and `migrate` or `makemigrations`.
+- **Never**: read or change `.env` or another file with keys, also not through a script, or force a push. `.claude/settings.json` enforces these lists and its sandbox stops the scripts; if it blocks something, tell the user instead of looking for a way around.
+
 ## Architecture
 
 Almost all behaviour comes from Oscar; `demoparts/` is a thin layer of settings, template overrides, one import command, a search backend, the fit module (`compat`), the build page (`build`) and two forked Oscar apps (`basket`, `checkout`). The project defines no models of its own. When behaviour isn't in this repo, look in `.venv/lib/python3.12/site-packages/oscar/`.
