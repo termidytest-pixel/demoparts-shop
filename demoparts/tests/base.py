@@ -33,6 +33,10 @@ R04_TEXT = (
     'GeForce RTX 5080 16GB GDDR7 OC Edition (360 W) need 530 W together, 689 W with '
     'the 30% reserve. Corsair CX Series CX650 gives 650 W.')
 R04_START = 'The power supply is too weak'
+R05_TEXT = (
+    'We cannot check this: we do not know the maximum graphics card length of '
+    'NZXT H5 Flow.')
+R05_START = 'We cannot check this'
 R11_TEXT = 'You cannot check out yet: some parts do not fit.'
 
 
@@ -68,6 +72,14 @@ class ShopTestCase(TestCase):
             'customer', 'customer@example.com', 'a-long-password')
         self.client.force_login(
             user, backend='oscar.apps.customer.auth_backends.EmailBackend')
+
+    def clear_value(self, sku, code):
+        """Make a value of a part unknown."""
+        product = Product.objects.get(upc=sku)
+        setattr(product.attr, code, None)
+        product.save()
+        self.assertFalse(
+            product.attribute_values.filter(attribute__code=code).exists())
 
     def add(self, *skus):
         """Add parts to the cart the way the product page does."""

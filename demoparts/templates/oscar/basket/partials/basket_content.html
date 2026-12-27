@@ -2,7 +2,7 @@
 
 {% block basket_form_headers %}
     {% for problem in fit_problems %}
-        <p class="alert alert-danger">{{ problem.text }}</p>
+        <p class="alert {% if problem.stops_order %}alert-danger{% else %}alert-warning{% endif %}">{{ problem.text }}</p>
     {% endfor %}
     {{ block.super }}
 {% endblock %}
