@@ -40,6 +40,9 @@ COMPARED_VALUES = (
     ((PROCESSOR, 'power_w', 'power draw'),
      (GRAPHICS_CARD, 'power_w', 'power draw'),
      (POWER_SUPPLY, 'power_w', 'power output')),
+    # R-27
+    ((MOTHERBOARD, 'form_factor', 'size'),
+     (CASE, 'fits_boards', 'motherboard sizes')),
 )
 
 
@@ -71,6 +74,7 @@ def check_build(parts):
         *check_memory_fits_motherboard(parts),
         *check_graphics_card_fits_case(parts),
         *check_power_supply_is_strong_enough(parts),
+        *check_motherboard_fits_case(parts),
         *check_missing_data(parts),
     ]
 
@@ -187,6 +191,35 @@ def check_power_supply_is_strong_enough(parts):
                     parts=(processor, card, supply),
                     stops_order=True,
                 ))
+    return problems
+
+
+def check_motherboard_fits_case(parts):
+    """R-27: the size of the motherboard is one of the sizes that the case takes.
+
+    A case names its sizes in one text, such as 'mini-ITX; micro-ATX'.
+    """
+    problems = []
+    for motherboard in of_kind(parts, MOTHERBOARD):
+        for case in of_kind(parts, CASE):
+            size = motherboard.data.get('form_factor')
+            takes = case.data.get('fits_boards')
+            if not size or not takes:
+                continue
+            sizes = [name.strip() for name in takes.split(';')]
+            if size in sizes:
+                continue
+            *first, last = sizes
+            words = f"{', '.join(first)} and {last}" if first else last
+            problems.append(Problem(
+                rule='R-27',
+                text=(
+                    'The motherboard does not fit the case: '
+                    f'{motherboard.name} is {size}, '
+                    f'{case.name} takes {words}.'),
+                parts=(motherboard, case),
+                stops_order=True,
+            ))
     return problems
 
 

@@ -35,6 +35,7 @@
 .build-page .plan { position:relative; }
 .build-page .notes { position:absolute; pointer-events:none; }
 .build-page .notes.at-processor { left:11.5%; top:32.3%; width:51%; }
+.build-page .notes.at-motherboard { left:11.5%; top:57%; width:33%; }
 .build-page .notes.at-memory { left:67%; top:8%; width:28.5%; }
 .build-page .notes.at-the-bottom { left:46.5%; top:57%; bottom:4%; width:49%; }
 .build-page .at-graphics-card { min-height:45%; flex-shrink:0; }  /* the power supply text starts under it, lower if this one is long */

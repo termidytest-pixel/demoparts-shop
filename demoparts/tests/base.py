@@ -51,6 +51,15 @@ R13_TEXT = 'You pay in cash when the parcel arrives.'
 R17_TEXT = (
     'We cannot check right now if your parts fit together, so you cannot check out. '
     'Please try again later.')
+R27_TEXT = (
+    'The motherboard does not fit the case: ASUS PRIME B850-PLUS WIFI is ATX, ASUS '
+    'Prime AP201 MicroATX Case takes mini-ITX and micro-ATX.')
+R27_SMALLEST_CASE_TEXT = (
+    'The motherboard does not fit the case: ASUS PRIME B760M-A AX is micro-ATX, '
+    'NZXT H2 Flow takes mini-ITX.')
+R27_START = 'The motherboard does not fit the case'
+R27_UNKNOWN_TEXT = (
+    'We cannot check this: we do not know the motherboard sizes of NZXT H5 Flow.')
 
 
 def r12_text(count_and_kind):

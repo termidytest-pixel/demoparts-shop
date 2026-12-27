@@ -24,6 +24,7 @@
                 <div class="plan">
                     {% include "oscar/build/partials/drawing.html" %}
                     <div class="notes at-processor">{% include "oscar/build/partials/notes.html" with problems=notes.at_processor %}</div>
+                    <div class="notes at-motherboard">{% include "oscar/build/partials/notes.html" with problems=notes.at_motherboard %}</div>
                     <div class="notes at-memory">{% include "oscar/build/partials/notes.html" with problems=notes.at_memory %}</div>
                     <div class="notes at-the-bottom">
                         <div class="at-graphics-card">{% include "oscar/build/partials/notes.html" with problems=notes.at_graphics_card %}</div>

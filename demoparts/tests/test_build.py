@@ -9,7 +9,7 @@ from oscar.core.loading import get_model
 from demoparts.compat import check_build
 from demoparts.tests.base import (
     GOOD_BUILD, R01_TEXT, R02_TEXT, R03_TEXT, R04_TEXT, R05_TEXT, R17_TEXT,
-    Product, ShopTestCase, StockRecord)
+    R27_SMALLEST_CASE_TEXT, R27_TEXT, R27_UNKNOWN_TEXT, Product, ShopTestCase, StockRecord)
 
 PLACES = (
     'processor', 'motherboard', 'memory', 'graphics card', 'case', 'power supply')
@@ -184,7 +184,7 @@ class BuildPageTests(ShopTestCase):
             sku: [text for _, text in texts]
             for sku, (_, _, texts) in self.listed().items() if texts}
 
-    def test_r01_to_r05_good_build_has_no_warning(self):
+    def test_r01_to_r05_r27_good_build_has_no_warning(self):
         self.assert_no_problems()
         for sku in GOOD_BUILD:
             self.choose(sku)
@@ -224,6 +224,43 @@ class BuildPageTests(ShopTestCase):
         self.assert_problems(
             R04_TEXT.replace('360 W', '331 W').replace('530 W', '501 W')
             .replace('689 W', '652 W'))
+
+    def test_r27_page_shows_motherboard_does_not_fit_case(self):
+        self.choose('MB-0204', 'CASE-0501')
+        self.assert_problems(R27_TEXT)
+
+    def test_r27_limit_on_page(self):
+        self.choose('MB-0206', 'CASE-0505')
+        self.assert_no_problems()
+        self.choose('MB-0201')
+        self.assert_problems(R27_SMALLEST_CASE_TEXT)
+
+    def test_r27_reasons_in_the_lists(self):
+        self.choose('CASE-0501')
+        self.open('motherboard')
+        self.assertEqual(self.reasons(), {
+            'MB-0204': [R27_TEXT],
+            'MB-0205': [R27_TEXT.replace(
+                'ASUS PRIME B850-PLUS WIFI', 'ASUS TUF GAMING B760-PLUS WIFI')],
+        })
+        self.go(reverse('build'))
+        self.choose('MB-0204')
+        self.open('case')
+        self.assertEqual(set(self.reasons()), {'CASE-0501', 'CASE-0502', 'CASE-0505'})
+        self.assertEqual(self.listed()['CASE-0501'][2], [('why', R27_TEXT)])
+
+    def test_r27_unknown_sizes_on_page(self):
+        self.clear_value('CASE-0503', 'fits_boards')
+        self.choose('MB-0204')
+        self.open('case')
+        self.assert_no_problems()
+        self.assertEqual(
+            self.listed()['CASE-0503'][2], [('why unknown', R27_UNKNOWN_TEXT)])
+        self.choose('CASE-0503')
+        self.assert_problems(R27_UNKNOWN_TEXT, css='problem unknown')
+        self.assertEqual(self.drawn_problems(), {
+            'at-graphics-card': [('note unknown', R27_UNKNOWN_TEXT)]})
+        self.assert_wrong()
 
     def test_r05_page_shows_what_we_cannot_check(self):
         self.clear_value('CASE-0503', 'max_gpu_length_mm')
@@ -349,6 +386,12 @@ class BuildPageTests(ShopTestCase):
         self.assertEqual(
             self.drawn_problems(), {'at-power-supply': [('note', R04_TEXT)]})
         self.assert_wrong('processor', 'graphics card', 'power supply')
+
+    def test_r15_motherboard_text_stands_in_the_drawing(self):
+        self.choose('MB-0204', 'CASE-0501')
+        self.assertEqual(
+            self.drawn_problems(), {'at-motherboard': [('note', R27_TEXT)]})
+        self.assert_wrong('motherboard', 'case')
 
     def test_r15_unknown_value_is_in_the_drawing_and_not_red(self):
         self.clear_value('CASE-0503', 'max_gpu_length_mm')
@@ -625,6 +668,13 @@ class BuildPageTests(ShopTestCase):
             self.assertContains(self.page, R17_TEXT, count=1)
         self.assertRedirects(self.page, reverse('basket:summary'))
         self.assert_cart(**{sku.replace('-', '_'): 1 for sku in GOOD_BUILD})
+
+    def test_r17_text_takes_the_place_of_r27(self):
+        with self.broken_check():
+            self.choose('MB-0204', 'CASE-0501')
+            self.assert_only_r17()
+        self.choose('CASE-0501')
+        self.assert_problems(R27_TEXT)
 
     def test_r17_parts_can_be_chosen_and_removed(self):
         with self.broken_check() as log:

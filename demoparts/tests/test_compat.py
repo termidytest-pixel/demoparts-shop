@@ -12,13 +12,19 @@ CPU_0102 = Part(
 CPU_0103 = Part('processor', 'AMD Ryzen 5 7600', data={'socket': 'AM5'})
 MB_0201 = Part(
     'motherboard', 'ASUS PRIME B760M-A AX',
-    data={'socket': 'LGA1700', 'memory_type': 'DDR5'})
+    data={'socket': 'LGA1700', 'memory_type': 'DDR5', 'form_factor': 'micro-ATX'})
 MB_0202 = Part(
     'motherboard', 'ASUS PRIME B650M-A AX II',
-    data={'socket': 'AM5', 'memory_type': 'DDR5'})
+    data={'socket': 'AM5', 'memory_type': 'DDR5', 'form_factor': 'micro-ATX'})
 MB_0203 = Part(
     'motherboard', 'ASUS PRIME B760M-A D4-CSM',
-    data={'socket': 'LGA1700', 'memory_type': 'DDR4'})
+    data={'socket': 'LGA1700', 'memory_type': 'DDR4', 'form_factor': 'micro-ATX'})
+MB_0204 = Part(
+    'motherboard', 'ASUS PRIME B850-PLUS WIFI',
+    data={'socket': 'AM5', 'memory_type': 'DDR5', 'form_factor': 'ATX'})
+MB_0206 = Part(
+    'motherboard', 'ASUS ROG STRIX B850-I GAMING WIFI',
+    data={'socket': 'AM5', 'memory_type': 'DDR5', 'form_factor': 'mini-ITX'})
 RAM_0301 = Part(
     'memory', 'Corsair VENGEANCE 16GB (2x8GB) DDR5 6000MT/s CL36',
     data={'memory_type': 'DDR5'})
@@ -32,9 +38,18 @@ GPU_0402 = Part(
     'graphics-card', "Intel Arc B580 graphics (Intel's own card)",
     data={'length_mm': 272, 'power_w': 190})
 PSU_0601 = Part('power-supply', 'Corsair CX Series CX650', data={'power_w': 650})
-CASE_0501 = Part('case', 'ASUS Prime AP201 MicroATX Case', data={'max_gpu_length_mm': 338})
-CASE_0502 = Part('case', 'NZXT H3 Flow', data={'max_gpu_length_mm': 377})
-CASE_0503 = Part('case', 'NZXT H5 Flow', data={'max_gpu_length_mm': 410})
+CASE_0501 = Part(
+    'case', 'ASUS Prime AP201 MicroATX Case',
+    data={'max_gpu_length_mm': 338, 'fits_boards': 'mini-ITX; micro-ATX'})
+CASE_0502 = Part(
+    'case', 'NZXT H3 Flow',
+    data={'max_gpu_length_mm': 377, 'fits_boards': 'mini-ITX; micro-ATX'})
+CASE_0503 = Part(
+    'case', 'NZXT H5 Flow',
+    data={'max_gpu_length_mm': 410, 'fits_boards': 'mini-ITX; micro-ATX; ATX; E-ATX up to 277 mm'})
+CASE_0505 = Part(
+    'case', 'NZXT H2 Flow',
+    data={'max_gpu_length_mm': 331, 'fits_boards': 'mini-ITX'})
 
 
 def rules(parts):
@@ -179,6 +194,48 @@ class PowerSupplyIsStrongEnoughTests(SimpleTestCase):
         self.assertEqual(problem.parts, (CPU_0102, GPU_0401, PSU_0601))
 
 
+class MotherboardFitsCaseTests(SimpleTestCase):
+    def test_r27_motherboard_fits_case(self):
+        self.assertEqual(check_build([MB_0201, CASE_0502]), [])
+        self.assertEqual(check_build([MB_0204, CASE_0503]), [])
+
+    def test_r27_motherboard_must_fit_case(self):
+        [problem] = check_build([MB_0204, CASE_0501])
+        self.assertEqual(problem.rule, 'R-27')
+        self.assertEqual(
+            problem.text,
+            'The motherboard does not fit the case: ASUS PRIME B850-PLUS WIFI is ATX, '
+            'ASUS Prime AP201 MicroATX Case takes mini-ITX and micro-ATX.')
+        self.assertEqual(problem.parts, (MB_0204, CASE_0501))
+        self.assertTrue(problem.stops_order)
+
+    def test_r27_smallest_case_takes_only_the_smallest_size(self):
+        self.assertEqual(check_build([MB_0206, CASE_0505]), [])
+        [problem] = check_build([MB_0201, CASE_0505])
+        self.assertEqual(
+            problem.text,
+            'The motherboard does not fit the case: ASUS PRIME B760M-A AX is '
+            'micro-ATX, NZXT H2 Flow takes mini-ITX.')
+
+    def test_r27_names_all_the_sizes_in_our_order(self):
+        case = replace(CASE_0503, data={'fits_boards': 'micro-ATX; mini-ITX; ATX'})
+        [problem] = check_build([replace(MB_0204, data={'form_factor': 'XL-ATX'}), case])
+        self.assertIn(
+            'is XL-ATX, NZXT H5 Flow takes micro-ATX, mini-ITX and ATX.', problem.text)
+
+    def test_r27_unknown_size_is_not_an_error(self):
+        for data in ({}, {'form_factor': None, 'fits_boards': None}):
+            with self.subTest(data=data):
+                unknown_board = Part('motherboard', 'Unknown board', data=data)
+                unknown_case = Part('case', 'Unknown case', data=data)
+                self.assertEqual(rules([MB_0204, unknown_case]), ['R-05'])
+                self.assertEqual(rules([unknown_board, CASE_0501]), ['R-05'])
+                # The other parts are still checked.
+                self.assertEqual(
+                    rules([MB_0204, unknown_board, unknown_case, CASE_0501]),
+                    ['R-12', 'R-12', 'R-27', 'R-05', 'R-05'])
+
+
 class MissingDataTests(SimpleTestCase):
     def test_r05_missing_case_limit(self):
         unknown = replace(CASE_0503, data={})
@@ -199,10 +256,12 @@ class MissingDataTests(SimpleTestCase):
                 (CPU_0101, 'power_w', 'power draw'),
                 (MB_0201, 'socket', 'socket'),
                 (MB_0201, 'memory_type', 'memory type'),
+                (MB_0201, 'form_factor', 'size'),
                 (RAM_0301, 'memory_type', 'memory type'),
                 (GPU_0402, 'length_mm', 'length'),
                 (GPU_0402, 'power_w', 'power draw'),
                 (CASE_0502, 'max_gpu_length_mm', 'maximum graphics card length'),
+                (CASE_0502, 'fits_boards', 'motherboard sizes'),
                 (PSU_0601, 'power_w', 'power output')):
             absent = {key: value for key, value in part.data.items() if key != code}
             for data in (absent, {**part.data, code: None}):
@@ -225,11 +284,12 @@ class MissingDataTests(SimpleTestCase):
         for parts in (
                 [processor], [board], [memory], [card], [case], [supply],
                 [processor, memory], [processor, card], [processor, supply],
-                [card, supply], [board, case]):
+                [card, supply], [memory, case]):
             with self.subTest(kinds=[part.kind for part in parts]):
                 self.assertEqual(check_build(parts), [])
         self.assertEqual(rules([processor, board]), ['R-05'] * 2)
         self.assertEqual(rules([processor, card, supply]), ['R-05'] * 3)
+        self.assertEqual(rules([board, case]), ['R-05'] * 2)
 
     def test_r05_each_missing_value_is_named_once(self):
         unknown = replace(CPU_0103, data={'power_w': 65})
@@ -252,7 +312,7 @@ class MissingDataTests(SimpleTestCase):
         problems = check_build([GPU_0401, unknown, CPU_0101, MB_0202])
         self.assertEqual(
             [(problem.rule, problem.stops_order) for problem in problems],
-            [('R-01', True), ('R-05', False)])
+            [('R-01', True), ('R-05', False), ('R-05', False)])
 
 
 class OneOfEachKindTests(SimpleTestCase):
@@ -308,7 +368,8 @@ class OtherKindTests(SimpleTestCase):
     CABLE = Part(
         'cable', 'SATA cable', quantity=2,
         data={'socket': 'SATA', 'memory_type': 'SATA', 'length_mm': 9999,
-              'max_gpu_length_mm': 1, 'power_w': 9999})
+              'max_gpu_length_mm': 1, 'power_w': 9999, 'form_factor': 'SATA',
+              'fits_boards': 'SATA'})
 
     def test_r18_other_kind_is_ignored(self):
         good_build = [CPU_0101, MB_0201, RAM_0301, GPU_0402, CASE_0502, PSU_0601]
