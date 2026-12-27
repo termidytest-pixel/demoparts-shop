@@ -11,6 +11,8 @@ from dataclasses import dataclass, field
 PROCESSOR = 'processor'
 MOTHERBOARD = 'motherboard'
 MEMORY = 'memory'
+GRAPHICS_CARD = 'graphics-card'
+CASE = 'case'
 
 
 @dataclass(frozen=True)
@@ -37,6 +39,7 @@ def check_build(parts):
     return [
         *check_processor_fits_motherboard(parts),
         *check_memory_fits_motherboard(parts),
+        *check_graphics_card_fits_case(parts),
     ]
 
 
@@ -77,6 +80,27 @@ def check_memory_fits_motherboard(parts):
                     f'{memory.name} is {is_type}, '
                     f'{motherboard.name} takes {takes}.'),
                 parts=(memory, motherboard),
+                stops_order=True,
+            ))
+    return problems
+
+
+def check_graphics_card_fits_case(parts):
+    """R-03: the card is not longer than the case allows; the same length fits."""
+    problems = []
+    for card in of_kind(parts, GRAPHICS_CARD):
+        for case in of_kind(parts, CASE):
+            length = card.data.get('length_mm')
+            limit = case.data.get('max_gpu_length_mm')
+            if length is None or limit is None or length <= limit:
+                continue
+            problems.append(Problem(
+                rule='R-03',
+                text=(
+                    'The graphics card does not fit the case: '
+                    f'{card.name} is {length} mm long, '
+                    f'{case.name} takes up to {limit} mm.'),
+                parts=(card, case),
                 stops_order=True,
             ))
     return problems

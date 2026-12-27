@@ -20,6 +20,14 @@ RAM_0302 = Part(
     'memory', 'Corsair VENGEANCE LPX 16GB (2 x 8GB) DDR4 3200MHz C16',
     data={'memory_type': 'DDR4'})
 
+GPU_0401 = Part(
+    'graphics-card', 'ASUS TUF Gaming GeForce RTX 5080 16GB GDDR7 OC Edition',
+    data={'length_mm': 348})
+GPU_0402 = Part(
+    'graphics-card', "Intel Arc B580 graphics (Intel's own card)", data={'length_mm': 272})
+CASE_0501 = Part('case', 'ASUS Prime AP201 MicroATX Case', data={'max_gpu_length_mm': 338})
+CASE_0502 = Part('case', 'NZXT H3 Flow', data={'max_gpu_length_mm': 377})
+
 
 class ProcessorFitsMotherboardTests(SimpleTestCase):
     def test_r01_processor_fits_motherboard(self):
@@ -68,6 +76,40 @@ class MemoryFitsMotherboardTests(SimpleTestCase):
                 # The other parts are still checked.
                 self.assertEqual(
                     len(check_build([RAM_0302, unknown_memory, unknown_board, MB_0201])), 1)
+
+
+class GraphicsCardFitsCaseTests(SimpleTestCase):
+    def test_r03_graphics_card_fits_case(self):
+        self.assertEqual(check_build([GPU_0402, CASE_0502]), [])
+
+    def test_r03_graphics_card_must_fit_case(self):
+        [problem] = check_build([GPU_0401, CASE_0501])
+        self.assertEqual(problem.rule, 'R-03')
+        self.assertEqual(
+            problem.text,
+            'The graphics card does not fit the case: ASUS TUF Gaming GeForce RTX 5080 '
+            '16GB GDDR7 OC Edition is 348 mm long, ASUS Prime AP201 MicroATX Case takes '
+            'up to 338 mm.')
+        self.assertEqual(problem.parts, (GPU_0401, CASE_0501))
+        self.assertTrue(problem.stops_order)
+
+    def test_r03_same_length_fits_and_one_mm_more_does_not(self):
+        same = Part('graphics-card', GPU_0401.name, data={'length_mm': 338})
+        longer = Part('graphics-card', GPU_0401.name, data={'length_mm': 339})
+        self.assertEqual(check_build([same, CASE_0501]), [])
+        [problem] = check_build([longer, CASE_0501])
+        self.assertIn('is 339 mm long', problem.text)
+
+    def test_r03_unknown_length_is_not_an_error(self):
+        for data in ({}, {'length_mm': None, 'max_gpu_length_mm': None}):
+            with self.subTest(data=data):
+                unknown_card = Part('graphics-card', 'Unknown card', data=data)
+                unknown_case = Part('case', 'Unknown case', data=data)
+                self.assertEqual(check_build([GPU_0401, unknown_case]), [])
+                self.assertEqual(check_build([unknown_card, CASE_0501]), [])
+                # The other parts are still checked.
+                self.assertEqual(
+                    len(check_build([GPU_0401, unknown_card, unknown_case, CASE_0501])), 1)
 
 
 class SeveralProblemsTests(SimpleTestCase):
