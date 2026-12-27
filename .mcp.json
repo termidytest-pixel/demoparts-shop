@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "jira": {
+      "type": "stdio",
+      "command": ".venv/bin/python",
+      "args": [
+        "tools/jira_server.py"
+      ],
+      "env": {
+        "JIRA_SITE": "${JIRA_SITE}",
+        "JIRA_EMAIL": "${JIRA_EMAIL}",
+        "JIRA_TOKEN": "${JIRA_TOKEN}",
+        "JIRA_PROJECT": "${JIRA_PROJECT}"
+      }
+    }
+  }
+}
