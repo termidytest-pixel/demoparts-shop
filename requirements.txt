@@ -2,3 +2,5 @@ Django==5.2.20
 django-oscar[sorl-thumbnail]==4.2.1
 pycountry==26.2.16
 Whoosh==2.7.4
+gunicorn==27.0.1
+whitenoise==6.12.0

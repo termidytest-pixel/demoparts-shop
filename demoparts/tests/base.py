@@ -60,12 +60,13 @@ def r12_text(count_and_kind):
         'order the rest separately.')
 
 
-class ShopTestCase(TestCase):
+class OwnIndexMixin:
+    """Keeps a test class out of the development search index."""
+
     @classmethod
     def setUpClass(cls):
-        # Keep the tests out of the development search index. Haystack reads
-        # HAYSTACK_CONNECTIONS once, at start, so override_settings() is not
-        # enough: change the live connection.
+        # Haystack reads HAYSTACK_CONNECTIONS once, at start, so
+        # override_settings() is not enough: change the live connection.
         folder = tempfile.TemporaryDirectory()
         cls.addClassCleanup(folder.cleanup)
         cls.addClassCleanup(connections.reload, 'default')
@@ -79,6 +80,8 @@ class ShopTestCase(TestCase):
         connections.reload('default')
         super().setUpClass()
 
+
+class ShopTestCase(OwnIndexMixin, TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.import_parts()

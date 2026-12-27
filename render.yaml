@@ -1,0 +1,36 @@
+# The two copies of the shop on Render, free level. How we release: docs/release.md.
+# Keep "Auto Sync" of the Blueprint off: a change of this file in main could otherwise
+# deploy the public shop without a person.
+services:
+  # Updates itself from main.
+  - type: web
+    name: demoparts-staging
+    runtime: python
+    plan: free
+    region: oregon
+    branch: main
+    autoDeployTrigger: commit
+    buildCommand: ./build.sh
+    # One process, because the database is a file. 10000 is Render's port.
+    startCommand: gunicorn demoparts.wsgi --bind 0.0.0.0:10000 --workers 1 --threads 4
+    # A light page: a check slower than 5 seconds counts as failed, and after a minute
+    # of those Render restarts the shop, which empties its database.
+    healthCheckPath: /accounts/login/
+    envVars:
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+
+  # The public shop. Changes only when a person deploys it.
+  - type: web
+    name: demoparts
+    runtime: python
+    plan: free
+    region: oregon
+    branch: main
+    autoDeployTrigger: "off" # in quotes: a bare off means false in YAML
+    buildCommand: ./build.sh
+    startCommand: gunicorn demoparts.wsgi --bind 0.0.0.0:10000 --workers 1 --threads 4
+    healthCheckPath: /accounts/login/
+    envVars:
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
