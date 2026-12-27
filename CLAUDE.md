@@ -52,6 +52,7 @@ Almost all behaviour comes from Oscar; `demoparts/` is a thin layer of settings,
 - Titles, attributes and prices are overwritten from the CSV, so edits to them in the dashboard are lost. Stock is set only on creation, to preserve sales.
 - Parts removed from the CSV are not deleted from the shop.
 - Product classes (the kinds) are found by `slug`, never by name, because the fit module knows them by slug. A name that staff changed stays after an import.
+- Menu categories are found by `code` (the same word as the kind's slug, not on the staff form), so the name staff gave them stays too. The import only warns about a second category that an older import made; it never deletes one.
 - The `CATEGORIES` dict maps each CSV category to an Oscar product class, shop category and attributes. A new category, or a technical column newly used by a category, must be added there; a new technical column must also go in `TECHNICAL_COLUMNS`. The command raises an error on unknown categories and on values in unmapped technical columns.
 - The whole import is one database transaction, but index writes are not rolled back with it. Run `rebuild_index --noinput` after a failed import.
 
