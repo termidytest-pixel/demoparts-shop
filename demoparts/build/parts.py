@@ -42,6 +42,7 @@ OPEN_PARAMETER = 'place'  # the place whose list is open
 class BuildPart:
     product: Product
     price: Decimal
+    is_sold_out: bool
 
     @property
     def sku(self):
@@ -69,7 +70,7 @@ class BuildPart:
 
 
 def get_parts(strategy):
-    """Return {kind: {part number: part}} for everything that can be chosen."""
+    """Return {kind: {part number: part}} for everything in the lists."""
     parts = {kind: {} for kind in PLACES}
     products = (
         Product.objects.browsable()
@@ -78,10 +79,13 @@ def get_parts(strategy):
         .prefetch_related('stockrecords')
         .order_by('upc'))
     for product in products:
-        price = strategy.fetch_for_product(product).price
+        info = strategy.fetch_for_product(product)
+        price = info.price
         if price.exists:  # without a price there is no total
             parts[product.product_class.slug][product.upc] = BuildPart(
-                product, price.incl_tax if price.is_tax_known else price.excl_tax)
+                product=product,
+                price=price.incl_tax if price.is_tax_known else price.excl_tax,
+                is_sold_out=not info.availability.is_available_to_buy)
     return parts
 
 

@@ -47,10 +47,15 @@
             <ul class="parts">
                 {% for choice in choices %}
                     <li>
-                        <a class="part" href="{{ choice.url }}"{% if choice.is_chosen %} aria-current="true"{% endif %}>
+                        {# A sold-out part has no address, so a click changes nothing (R-16). #}
+                        <a class="part"{% if choice.part.is_sold_out %} role="link" aria-disabled="true"{% else %} href="{{ choice.url }}"{% endif %}{% if choice.is_chosen %} aria-current="true"{% endif %}>
                             <span class="name">{{ choice.part.name }}</span>
                             <span class="price">{{ choice.part.price|currency }}</span>
                             <span class="facts"><span class="no">{{ choice.part.sku }}</span> &nbsp;{{ choice.part.facts }}</span>
+                            {% if choice.part.is_sold_out %}<span class="tag">Sold out</span>{% endif %}
+                            {% for problem in choice.problems %}
+                                <span class="why{% if not problem.stops_order %} unknown{% endif %}">{{ problem.text }}</span>
+                            {% endfor %}
                         </a>
                     </li>
                 {% endfor %}

@@ -26,8 +26,7 @@ class PutBuildView(View):
         # The page can be older than the stock, so look again before the cart is emptied.
         reasons = [
             f'{part.name} is sold out' for part in chosen
-            if part and not request.strategy.fetch_for_product(
-                part.product).availability.is_available_to_buy]
+            if part and part.is_sold_out]
         if None in chosen:
             reasons.append('we no longer sell one of the parts')
         for reason in reasons:

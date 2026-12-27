@@ -19,6 +19,16 @@ def check_products(products):
     return check_build([to_part(product) for product in products])
 
 
+def check_choice(product, others):
+    """Return the problems of this product next to the others.
+
+    Problems between the others only are left out.
+    """
+    part = to_part(product)
+    problems = check_build([part, *(to_part(other) for other in others)])
+    return [problem for problem in problems if part in problem.parts]
+
+
 def to_part(product, quantity=1):
     return Part(
         kind=product.get_product_class().slug,
