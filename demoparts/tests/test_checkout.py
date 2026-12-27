@@ -1,8 +1,8 @@
 from django.urls import reverse
 
 from demoparts.tests.base import (
-    GOOD_BUILD, Order, R01_START, R01_TEXT, R02_TEXT, R03_TEXT, R04_TEXT, R05_TEXT,
-    R11_TEXT, ShopTestCase, r12_text)
+    CABLE, GOOD_BUILD, Order, R01_START, R01_TEXT, R02_TEXT, R03_TEXT, R04_TEXT,
+    R05_TEXT, R11_TEXT, ShopTestCase, r12_text)
 
 # Everything fits. With GPU-0401 added, only R-04 fails.
 AMD_BUILD = ('CPU-0102', 'MB-0202', 'RAM-0301', 'GPU-0402', 'CASE-0502', 'PSU-0601')
@@ -193,3 +193,78 @@ class CheckoutFitTests(ShopTestCase):
         self.open_checkout(guest=False)
         self.add('MB-0201')
         self.assert_back_in_cart_r12(self.place_order(), r12_text('2 motherboards'))
+
+    def test_r18_good_build_with_two_cables_can_be_ordered_as_guest(self):
+        self.create_cable()
+        self.add(*GOOD_BUILD, CABLE, CABLE)
+        self.open_checkout(guest=True)
+        self.assert_ordered(self.place_order(), [*GOOD_BUILD, CABLE])
+        self.assertEqual(Order.objects.get().lines.get(partner_sku=CABLE).quantity, 2)
+
+    def test_r18_good_build_with_two_cables_can_be_ordered_signed_in(self):
+        self.sign_in()
+        self.create_cable()
+        self.add(*GOOD_BUILD, CABLE, CABLE)
+        self.open_checkout(guest=False)
+        self.assert_ordered(self.place_order(), [*GOOD_BUILD, CABLE])
+        self.assertEqual(Order.objects.get().lines.get(partner_sku=CABLE).quantity, 2)
+
+    def test_r18_proceed_to_checkout_with_cable_goes_back_to_cart_as_guest(self):
+        self.create_cable()
+        self.add('CPU-0101', 'MB-0202', CABLE)
+        self.assert_back_in_cart(
+            self.client.get(reverse('checkout:index'), follow=True), R01_TEXT)
+
+    def test_r18_proceed_to_checkout_with_cable_goes_back_to_cart_signed_in(self):
+        self.sign_in()
+        self.create_cable()
+        self.add('CPU-0101', 'MB-0202', CABLE)
+        self.assert_back_in_cart(
+            self.client.get(reverse('checkout:index'), follow=True), R01_TEXT)
+
+    def test_r18_renamed_kind_goes_back_to_cart_as_guest(self):
+        self.rename_kind('Motherboard', 'Mainboard')
+        self.add('CPU-0101', 'MB-0202')
+        self.assert_back_in_cart(
+            self.client.get(reverse('checkout:index'), follow=True), R01_TEXT)
+
+    def test_r18_renamed_kind_goes_back_to_cart_signed_in(self):
+        self.sign_in()
+        self.rename_kind('Motherboard', 'Mainboard')
+        self.add('CPU-0101', 'MB-0202')
+        self.assert_back_in_cart(
+            self.client.get(reverse('checkout:index'), follow=True), R01_TEXT)
+
+    def test_r18_renamed_kind_after_import_goes_back_to_cart_as_guest(self):
+        self.rename_kind('Motherboard', 'Mainboard')
+        self.import_parts()
+        self.add('CPU-0101', 'MB-0202')
+        self.assert_back_in_cart(
+            self.client.get(reverse('checkout:index'), follow=True), R01_TEXT)
+
+    def test_r18_renamed_kind_after_import_goes_back_to_cart_signed_in(self):
+        self.sign_in()
+        self.rename_kind('Motherboard', 'Mainboard')
+        self.import_parts()
+        self.add('CPU-0101', 'MB-0202')
+        self.assert_back_in_cart(
+            self.client.get(reverse('checkout:index'), follow=True), R01_TEXT)
+
+    def test_r18_place_order_after_rename_import_and_second_tab_as_guest(self):
+        self.add(*GOOD_BUILD)
+        self.open_checkout(guest=True)
+        self.rename_kind('Motherboard', 'Mainboard')
+        self.import_parts()
+        self.add('MB-0202')
+        self.assert_back_in_cart_r12(
+            self.place_order(), r12_text('2 motherboards'), R01_TEXT)
+
+    def test_r18_place_order_after_rename_import_and_second_tab_signed_in(self):
+        self.sign_in()
+        self.add(*GOOD_BUILD)
+        self.open_checkout(guest=False)
+        self.rename_kind('Motherboard', 'Mainboard')
+        self.import_parts()
+        self.add('MB-0202')
+        self.assert_back_in_cart_r12(
+            self.place_order(), r12_text('2 motherboards'), R01_TEXT)

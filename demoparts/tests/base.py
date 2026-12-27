@@ -1,20 +1,25 @@
 """Shared setup: the real catalogue, and a customer who uses the shop's pages."""
 import tempfile
+from decimal import Decimal
 from pathlib import Path
 from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.urls import reverse
 from haystack import connections
 from oscar.core.loading import get_model
 
 Country = get_model('address', 'Country')
 Order = get_model('order', 'Order')
+Partner = get_model('partner', 'Partner')
 Product = get_model('catalogue', 'Product')
+ProductClass = get_model('catalogue', 'ProductClass')
+StockRecord = get_model('partner', 'StockRecord')
 
 GOOD_BUILD = ('CPU-0101', 'MB-0201', 'RAM-0301', 'GPU-0402', 'CASE-0502', 'PSU-0601')
+CABLE = 'CABLE-0001'
 
 R01_TEXT = (
     'The processor does not fit the motherboard: Intel Core i5-12400F processor '
@@ -69,11 +74,49 @@ class ShopTestCase(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        call_command('import_parts', verbosity=0, stdout=mock.Mock())
+        cls.import_parts()
         Country.objects.create(
             iso_3166_1_a2='US', iso_3166_1_a3='USA', iso_3166_1_numeric='840',
             name='United States of America', printable_name='United States',
             is_shipping_country=True)
+
+    @staticmethod
+    def import_parts():
+        call_command('import_parts', verbosity=0, stdout=mock.Mock())
+
+    def create_cable(self):
+        """Sell a product that is not one of the six kinds."""
+        cable = Product.objects.create(
+            upc=CABLE, title='SATA cable',
+            product_class=ProductClass.objects.create(name='Cable'))
+        StockRecord.objects.create(
+            product=cable, partner=Partner.objects.get(code='demoparts'),
+            partner_sku=CABLE, price_currency='USD', price=Decimal('5.00'),
+            num_in_stock=50)
+
+    def rename_kind(self, old, new):
+        """Change the name of a kind on the staff pages, in a browser of its own."""
+        staff = get_user_model().objects.create_user(
+            'staff', 'staff@example.com', 'a-long-password',
+            is_staff=True, is_superuser=True)
+        browser = Client()
+        browser.force_login(
+            staff, backend='oscar.apps.customer.auth_backends.EmailBackend')
+        kind = ProductClass.objects.get(name=old)
+        url = reverse('dashboard:catalogue-class-update', kwargs={'pk': kind.pk})
+        context = browser.get(url).context
+        formset = context['attributes_formset']
+        data = {}
+        for form in (context['form'], formset.management_form, *formset.forms):
+            for field in form:
+                value = field.value()
+                if value not in (None, False):  # what a browser leaves out
+                    data[field.html_name] = value
+        data['name'] = new
+        self.assertRedirects(
+            browser.post(url, data), reverse('dashboard:catalogue-class-list'))
+        kind.refresh_from_db()
+        self.assertEqual(kind.name, new)
 
     def sign_in(self):
         user = get_user_model().objects.create_user(
