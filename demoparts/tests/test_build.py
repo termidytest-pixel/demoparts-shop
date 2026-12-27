@@ -6,9 +6,10 @@ from unittest import mock
 from django.urls import reverse
 from oscar.core.loading import get_model
 
+from demoparts.compat import check_build
 from demoparts.tests.base import (
-    GOOD_BUILD, R01_TEXT, R02_TEXT, R03_TEXT, R04_TEXT, R05_TEXT, Product,
-    ShopTestCase, StockRecord)
+    GOOD_BUILD, R01_TEXT, R02_TEXT, R03_TEXT, R04_TEXT, R05_TEXT, R17_TEXT,
+    Product, ShopTestCase, StockRecord)
 
 PLACES = (
     'processor', 'motherboard', 'memory', 'graphics card', 'case', 'power supply')
@@ -516,3 +517,54 @@ class BuildPageTests(ShopTestCase):
         self.click()
         self.assertContains(self.page, R01_TEXT, count=1)
         self.assert_cart(CPU_0101=1, MB_0202=1)
+
+    def assert_only_r17(self):
+        """The text of R-17 is on the page once, and no other fit text."""
+        self.assert_problems(R17_TEXT)
+        self.assertContains(self.page, R17_TEXT, count=1)
+        self.assertEqual(self.reasons(), {})
+
+    def test_r17_good_build_with_broken_check(self):
+        with self.broken_check():
+            self.choose(*GOOD_BUILD)
+            self.assert_only_r17()
+            self.assert_total('$972.96')
+            self.click()
+            self.assertContains(self.page, R17_TEXT, count=1)
+        self.assertRedirects(self.page, reverse('basket:summary'))
+        self.assert_cart(**{sku.replace('-', '_'): 1 for sku in GOOD_BUILD})
+
+    def test_r17_parts_can_be_chosen_and_removed(self):
+        with self.broken_check() as log:
+            self.choose('CPU-0101', 'MB-0202')
+            self.assert_build('CPU-0101', 'MB-0202')
+            self.assert_only_r17()
+            self.remove('MB-0202')
+            self.assert_build('CPU-0101')
+            log.output.clear()
+            self.open('motherboard')
+            self.assert_only_r17()
+            self.assertEqual(len(log.output), 1)  # not one for each part in the list
+        self.open('motherboard')
+        self.assert_no_problems()
+        self.assertIn('MB-0202', self.reasons())
+
+    def test_r17_check_that_breaks_only_in_the_list(self):
+        def break_on_mb_0204(parts):
+            if any(part.name == name for part in parts):
+                raise RuntimeError('broken on purpose')
+            return check_build(parts)
+
+        name = Product.objects.get(upc='MB-0204').get_title()
+        self.choose('CPU-0101', 'RAM-0301')
+        with self.broken_check(side_effect=break_on_mb_0204):
+            self.open('motherboard')
+            self.assert_only_r17()
+
+    def test_r17_sold_out_still_shows(self):
+        self.sell_out('MB-0201')
+        self.choose('CPU-0103')
+        with self.broken_check():
+            self.open('motherboard')
+            self.assert_only_r17()
+        self.assertEqual(self.listed()['MB-0201'], (None, 'Sold out', []))

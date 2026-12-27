@@ -2,7 +2,7 @@ from django.urls import reverse
 
 from demoparts.tests.base import (
     CABLE, GOOD_BUILD, Order, R01_START, R01_TEXT, R02_TEXT, R03_TEXT, R04_TEXT,
-    R05_TEXT, R11_TEXT, R13_TEXT, ShopTestCase, r12_text)
+    R05_TEXT, R11_TEXT, R13_TEXT, R17_TEXT, ShopTestCase, r12_text)
 
 # Everything fits. With GPU-0401 added, only R-04 fails.
 AMD_BUILD = ('CPU-0102', 'MB-0202', 'RAM-0301', 'GPU-0402', 'CASE-0502', 'PSU-0601')
@@ -308,6 +308,48 @@ class CheckoutFitTests(ShopTestCase):
         self.add('MB-0202')
         self.assert_back_in_cart_r12(
             self.place_order(), r12_text('2 motherboards'), R01_TEXT)
+
+    def test_r17_place_order_with_broken_check_as_guest(self):
+        self.assert_broken_check_closes_the_checkout(guest=True)
+
+    def test_r17_place_order_with_broken_check_signed_in(self):
+        self.sign_in()
+        self.assert_broken_check_closes_the_checkout(guest=False)
+
+    def assert_broken_check_closes_the_checkout(self, guest):
+        self.add(*GOOD_BUILD)
+        self.open_checkout(guest)
+        with self.broken_check():
+            self.assert_back_in_cart_r17(self.place_order())
+            self.assertCountEqual(self.cart_skus(), GOOD_BUILD)
+            self.remove('GPU-0402')
+            self.assertContains(self.cart(), R17_TEXT, count=1)
+            self.add('GPU-0402')
+        response = self.cart()
+        self.assertEqual(response.context['fit_problems'], [])
+        self.assertNotContains(response, R17_TEXT)
+        self.open_checkout(guest)
+        self.assert_ordered(self.place_order(), GOOD_BUILD)
+
+    def assert_back_in_cart_r17(self, response):
+        self.assertRedirects(response, reverse('basket:summary'))
+        self.assertContains(response, R17_TEXT, count=1)
+        self.assertNotContains(response, R11_TEXT)
+        self.assertNotContains(response, R01_START)
+        self.assertEqual(Order.objects.count(), 0)
+
+    def test_r17_proceed_to_checkout_goes_back_to_cart_as_guest(self):
+        self.add('CPU-0101', 'MB-0202')
+        with self.broken_check():
+            self.assert_back_in_cart_r17(
+                self.client.get(reverse('checkout:index'), follow=True))
+
+    def test_r17_proceed_to_checkout_goes_back_to_cart_signed_in(self):
+        self.sign_in()
+        self.add('CPU-0101', 'MB-0202')
+        with self.broken_check():
+            self.assert_back_in_cart_r17(
+                self.client.get(reverse('checkout:index'), follow=True))
 
 
 class CashPaymentTests(ShopTestCase):

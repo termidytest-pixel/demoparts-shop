@@ -1,5 +1,6 @@
 """Shared setup: the real catalogue, and a customer who uses the shop's pages."""
 import tempfile
+from contextlib import contextmanager
 from decimal import Decimal
 from pathlib import Path
 from unittest import mock
@@ -45,6 +46,9 @@ R05_START = 'We cannot check this'
 R11_TEXT = 'You cannot check out yet: some parts do not fit.'
 R12_START = 'One cart is one PC'
 R13_TEXT = 'You pay in cash when the parcel arrives.'
+R17_TEXT = (
+    'We cannot check right now if your parts fit together, so you cannot check out. '
+    'Please try again later.')
 
 
 def r12_text(count_and_kind):
@@ -118,6 +122,14 @@ class ShopTestCase(TestCase):
             browser.post(url, data), reverse('dashboard:catalogue-class-list'))
         kind.refresh_from_db()
         self.assertEqual(kind.name, new)
+
+    @contextmanager
+    def broken_check(self, **how):
+        """Break the fit module; its errors go to the yielded log, not the screen."""
+        how = how or {'side_effect': RuntimeError('broken on purpose')}
+        with (mock.patch('demoparts.apps.basket.fit.check_build', **how),
+              self.assertLogs('demoparts.apps.basket.fit', 'ERROR') as log):
+            yield log
 
     def sign_in(self):
         user = get_user_model().objects.create_user(
