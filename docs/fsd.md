@@ -1,6 +1,6 @@
 # DemoParts 1.0: how the shop must behave
 
-Each rule names its wish from the business requirements (B-1 to B-13).
+Each rule names its wish from the business requirements (B-1 to B-13, B-33).
 
 - Parts are given by part number. **Text in bold quotes is exactly what the customer reads.**
 - "No warning" means that the page shows none of the texts of R-01 to R-05, R-12 and R-17. On the build page this is about the chosen parts; the lists can still show texts next to other parts (R-07).
@@ -109,6 +109,13 @@ Each rule names its wish from the business requirements (B-1 to B-13).
 **R-14 (B-12) Every page says that this is a demo shop.** Also the account pages, the staff pages and the "not found" page.
 *Checked:* build page, cart, checkout, every other page.
 - The page of CPU-0101, and an address that does not exist: **"Demo shop: nothing is sold here. Do not enter real personal data. This shop is not connected with the makers of the parts."**
+
+**R-28 (B-33) The search finds parts by their kind and their data.** The words that count, next to the part number and the name as before: the name of the kind in the menu, the socket and the memory type. Large and small letters are the same. A part is found once.
+*Checked:* search page.
+- "AM5": CPU-0102, CPU-0103, CPU-0104, MB-0202, MB-0204 and MB-0206, no other part. "am5": the same.
+- "motherboard": all six motherboards, no other part. "processor": all six processors, no other part.
+- "DDR4": MB-0203, RAM-0302 and RAM-0304. "DDR4 motherboard": only MB-0203.
+- As before: "ryzen" finds CPU-0102, CPU-0103 and CPU-0104, and "CPU-0101" finds only CPU-0101.
 
 ## Integrations
 
