@@ -20,6 +20,10 @@ R01_TEXT = (
     'The processor does not fit the motherboard: Intel Core i5-12400F processor '
     'needs socket LGA1700, ASUS PRIME B650M-A AX II has socket AM5.')
 R01_START = 'The processor does not fit the motherboard'
+R02_TEXT = (
+    'The memory does not fit the motherboard: Corsair VENGEANCE LPX 16GB (2 x 8GB) '
+    'DDR4 3200MHz C16 is DDR4, ASUS PRIME B760M-A AX takes DDR5.')
+R02_START = 'The memory does not fit the motherboard'
 R11_TEXT = 'You cannot check out yet: some parts do not fit.'
 
 

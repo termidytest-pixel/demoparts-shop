@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 # name of a class, but its slug stays.
 PROCESSOR = 'processor'
 MOTHERBOARD = 'motherboard'
+MEMORY = 'memory'
 
 
 @dataclass(frozen=True)
@@ -33,7 +34,10 @@ class Problem:
 def check_build(parts):
     """Return a list of Problems. An empty list means: nothing wrong found."""
     parts = list(parts)
-    return check_processor_fits_motherboard(parts)
+    return [
+        *check_processor_fits_motherboard(parts),
+        *check_memory_fits_motherboard(parts),
+    ]
 
 
 def check_processor_fits_motherboard(parts):
@@ -52,6 +56,27 @@ def check_processor_fits_motherboard(parts):
                     f'{processor.name} needs socket {needs}, '
                     f'{motherboard.name} has socket {has}.'),
                 parts=(processor, motherboard),
+                stops_order=True,
+            ))
+    return problems
+
+
+def check_memory_fits_motherboard(parts):
+    """R-02: both have the same memory type."""
+    problems = []
+    for memory in of_kind(parts, MEMORY):
+        for motherboard in of_kind(parts, MOTHERBOARD):
+            is_type = memory.data.get('memory_type')
+            takes = motherboard.data.get('memory_type')
+            if not is_type or not takes or is_type == takes:
+                continue
+            problems.append(Problem(
+                rule='R-02',
+                text=(
+                    'The memory does not fit the motherboard: '
+                    f'{memory.name} is {is_type}, '
+                    f'{motherboard.name} takes {takes}.'),
+                parts=(memory, motherboard),
                 stops_order=True,
             ))
     return problems

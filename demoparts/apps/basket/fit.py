@@ -2,7 +2,7 @@
 from demoparts.compat import Part, check_build
 
 # The product attributes that the fit module compares.
-FIT_ATTRIBUTES = ('socket',)
+FIT_ATTRIBUTES = ('socket', 'memory_type')
 
 
 def check_basket(basket):

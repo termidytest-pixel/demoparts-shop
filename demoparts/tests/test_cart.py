@@ -1,17 +1,41 @@
-from demoparts.tests.base import GOOD_BUILD, R01_START, R01_TEXT, ShopTestCase
+from demoparts.tests.base import (
+    GOOD_BUILD, R01_START, R01_TEXT, R02_START, R02_TEXT, ShopTestCase)
 
 
 class CartFitTests(ShopTestCase):
-    def test_r01_good_build_has_no_warning_in_cart(self):
+    def test_r01_r02_good_build_has_no_warning_in_cart(self):
         self.add(*GOOD_BUILD)
         self.assertCountEqual(self.cart_skus(), GOOD_BUILD)
         response = self.cart()
         self.assertEqual(response.context['fit_problems'], [])
         self.assertNotContains(response, R01_START)
+        self.assertNotContains(response, R02_START)
 
     def test_r01_cart_shows_processor_does_not_fit(self):
         self.add('CPU-0101', 'MB-0202')
         self.assertContains(self.cart(), R01_TEXT, count=1)
+
+    def test_r02_cart_shows_memory_does_not_fit(self):
+        self.add('RAM-0302', 'MB-0201')
+        self.assertContains(self.cart(), R02_TEXT, count=1)
+
+    def test_r09_processor_and_memory_texts_show_together(self):
+        self.add('CPU-0103', 'MB-0203', 'RAM-0301')
+        response = self.cart()
+        self.assertContains(
+            response,
+            'The processor does not fit the motherboard: AMD Ryzen 5 7600 needs '
+            'socket AM5, ASUS PRIME B760M-A D4-CSM has socket LGA1700.', count=1)
+        self.assertContains(
+            response,
+            'The memory does not fit the motherboard: Corsair VENGEANCE 16GB (2x8GB) '
+            'DDR5 6000MT/s CL36 is DDR5, ASUS PRIME B760M-A D4-CSM takes DDR4.', count=1)
+        self.remove('MB-0203')
+        self.add('MB-0202')
+        response = self.cart()
+        self.assertEqual(response.context['fit_problems'], [])
+        self.assertNotContains(response, R01_START)
+        self.assertNotContains(response, R02_START)
 
     def test_r09_old_notice_is_gone(self):
         self.add('CPU-0101', 'MB-0201')
