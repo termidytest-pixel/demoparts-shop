@@ -3,9 +3,10 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.db import transaction
-from django.urls import include, path
+from django.urls import include, path, reverse_lazy
+from oscar.views.decorators import permissions_required
 
-from demoparts.assistant.views import AssistantView, StartAgainView
+from demoparts.assistant.views import AssistantView, StartAgainView, SwitchView
 from demoparts.build.views import BuildView
 
 # Without these, Django shows its own bare error pages.
@@ -29,6 +30,11 @@ urlpatterns = [
     path(
         'help-me-choose/start-again/', StartAgainView.as_view(),
         name='assistant-start-again'),
+    path(
+        'dashboard/assistant/',
+        permissions_required(['is_staff'], login_url=reverse_lazy('dashboard:login'))(
+            SwitchView.as_view()),
+        name='assistant-switch'),
 
     path('', include(apps.get_app_config('oscar').urls[0])),
 ]

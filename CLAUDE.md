@@ -35,7 +35,7 @@ No linter is configured.
 
 ## Architecture
 
-Almost all behaviour comes from Oscar; `demoparts/` is a thin layer of settings, template overrides, one import command, a search backend, the fit module (`compat`), the build page (`build`), the assistant (`assistant`) and two forked Oscar apps (`basket`, `checkout`). The project defines no models of its own. When behaviour isn't in this repo, look in `.venv/lib/python3.12/site-packages/oscar/`.
+Almost all behaviour comes from Oscar; `demoparts/` is a thin layer of settings, template overrides, one import command, a search backend, the fit module (`compat`), the build page (`build`), the assistant (`assistant`) and two forked Oscar apps (`basket`, `checkout`). Our only own tables are the two of the assistant, `DailyUse` and `Switch`. When behaviour isn't in this repo, look in `.venv/lib/python3.12/site-packages/oscar/`.
 
 - **Rule**: never edit the Oscar package in `.venv`. Our code goes into `demoparts/`.
 - **Forked apps**: `demoparts/apps/basket/` was made with `python manage.py oscar_fork_app basket demoparts/apps` and replaces Oscar's basket app in `INSTALLED_APPS`. Its classes override Oscar's classes of the same name; everything else is still Oscar's. Its migrations are copies of Oscar's, so after an Oscar upgrade copy any new basket migrations into it. `demoparts/apps/checkout/` was made the same way and has no migrations.
@@ -45,6 +45,8 @@ Almost all behaviour comes from Oscar; `demoparts/` is a thin layer of settings,
   - Only `model.py` imports `anthropic`; the model, its prices and its settings stand at its top.
   - What the model may ask the shop is in `questions.py`. That code never gets the page request, so nothing about a customer can be sent (R-25).
   - A conversation waits in the `assistant` cache, never in the database. The view is not one transaction, so that SQLite is not locked while the model thinks.
+  - `model.py` is the AI model; `models.py` holds the database tables.
+  - Limit and switch (R-26) are in `limits.py`. Every request to the model needs `reserve()` before it and `settle()` after it. The switch starts as "off"; staff change it at `/dashboard/assistant/`. The shop menu reads it, so every page with that menu needs the migrations. In tests, call `limits.turn(True)` first.
   - The key comes from the environment variable `DEMOPARTS_ANTHROPIC_API_KEY` (Django does not read `.env`). Without it the page says "not available". Tests use a false `ask_model` or a false network, never the real service.
 - **Settings**: `settings.py` star-imports `oscar.defaults` at the top, and the `OSCAR_*` values at the bottom override it. Many effective settings (e.g. `HAYSTACK_SIGNAL_PROCESSOR`) are therefore only visible in Oscar's `defaults.py`.
 - **Templates**: files under `demoparts/templates/oscar/` shadow Oscar's templates of the same path, because `demoparts` comes before the Oscar apps in `INSTALLED_APPS`. They extend the template they shadow (`{% extends "oscar/base.html" %}` inside `oscar/base.html`) and override single blocks rather than copying the whole file. Templates for forked apps go here too: the forked app comes after `oscar.config.Shop` in `INSTALLED_APPS`, so Oscar's version would win over a template inside it.

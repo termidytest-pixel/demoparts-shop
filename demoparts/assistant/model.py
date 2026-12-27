@@ -2,6 +2,7 @@
 
 To change the model, change the values at the top and run the 20 questions.
 """
+import json
 import logging
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -19,8 +20,10 @@ EFFORT = 'low'  # the customer waits for the answer
 # Dollars for one token, for requests of up to 100,000 tokens.
 INPUT_PRICE = Decimal('0.10') / 1_000_000
 OUTPUT_PRICE = Decimal('0.50') / 1_000_000
-# What we count when we never learn the real cost of a request.
-HIGHEST_COST = 100_000 * INPUT_PRICE + MAX_ANSWER_TOKENS * OUTPUT_PRICE
+# A token is at least one byte, so this is also the highest number of tokens.
+MAX_REQUEST_BYTES = 100_000
+# What we reserve before a request, and count when we never learn its real cost.
+HIGHEST_COST = MAX_REQUEST_BYTES * INPUT_PRICE + MAX_ANSWER_TOKENS * OUTPUT_PRICE
 
 
 class Outcome(Enum):
@@ -51,10 +54,20 @@ def has_key():
     return bool(settings.DEMOPARTS_ANTHROPIC_API_KEY)
 
 
+def get_size(instructions, messages, questions):
+    """Return the bytes of a request; `messages` can hold objects of the package."""
+    return len(json.dumps(
+        [instructions, messages, questions], ensure_ascii=False,
+        default=lambda block: block.to_dict()).encode(errors='surrogatepass'))
+
+
 def ask_model(instructions, messages, questions, seconds_left):
     """Send one request, and always return a Reply within `seconds_left`."""
     if not has_key():
         return Reply(Outcome.NOT_AVAILABLE, cost=Decimal(0))
+    if get_size(instructions, messages, questions) > MAX_REQUEST_BYTES:
+        logger.error('A request was too long, so it was not sent.')
+        return Reply(Outcome.NOT_CORRECT, cost=Decimal(0))
     # The timeout of the package is for each wait for data, so the whole request
     # can take longer. We stop waiting ourselves; an answer that still comes is
     # ignored.

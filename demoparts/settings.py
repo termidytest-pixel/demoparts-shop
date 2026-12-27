@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     # This project. It comes first, so that its templates win over those of the
     # Django admin and of Oscar.
     'demoparts',
+    'demoparts.assistant',
 
     'django.contrib.admin',
     'django.contrib.auth',
@@ -122,6 +123,7 @@ TEMPLATES = [
                 'oscar.apps.checkout.context_processors.checkout',
                 'oscar.apps.communication.notifications.context_processors.notifications',
                 'oscar.core.context_processors.metadata',
+                'demoparts.assistant.context_processors.assistant',
             ],
         },
     },
@@ -241,3 +243,15 @@ OSCAR_ORDER_STATUS_PIPELINE = {
 # No search filters in the sidebar: Whoosh splits their values into word stems
 # ("graphic", "suppli"). Customers browse by category instead.
 OSCAR_SEARCH_FACETS = {'fields': {}, 'queries': {}}
+
+# The staff menu, with our page for the switch of the assistant (R-26). Oscar's
+# own access check knows only the pages of Oscar's dashboard apps.
+OSCAR_DASHBOARD_NAVIGATION = [
+    *OSCAR_DASHBOARD_NAVIGATION,  # noqa: F405
+    {
+        'label': 'Help me choose',
+        'icon': 'fas fa-comments',
+        'url_name': 'assistant-switch',
+        'access_fn': lambda user, *args: user.is_staff,
+    },
+]

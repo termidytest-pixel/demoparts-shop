@@ -1,10 +1,11 @@
-"""The page "Help me choose" (R-19): a short conversation with the assistant."""
+"""The page "Help me choose" (R-19), and the staff page with its switch (R-26)."""
+from django.contrib import messages
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.views.generic import TemplateView, View
 
 from demoparts.assistant import conversation as conversations
-from demoparts.assistant import model
+from demoparts.assistant import limits
 
 
 class AssistantView(TemplateView):
@@ -13,7 +14,7 @@ class AssistantView(TemplateView):
     def get(self, request, *args, **kwargs):
         number = conversations.get_number(request.session)
         conversation = conversations.load(number)
-        is_available = model.has_key() and not conversation.is_not_available
+        is_available = limits.is_open() and not conversation.is_not_available
         if conversation.is_not_available:
             # Opening the page again is how the customer tries again.
             conversation.is_not_available = False
@@ -26,7 +27,7 @@ class AssistantView(TemplateView):
         message = request.POST.get('message', '').replace('\r\n', '\n').strip()
         if len(message) > conversations.MAX_CHARACTERS:
             return self.show(
-                conversations.load(number), model.has_key(), message, is_too_long=True)
+                conversations.load(number), limits.is_open(), message, is_too_long=True)
         if message:
             conversations.add_message(number, message)
         return redirect(f"{reverse('assistant')}#latest")
@@ -41,3 +42,21 @@ class StartAgainView(View):
     def post(self, request):
         conversations.start_again(request.session)
         return redirect('assistant')
+
+
+class SwitchView(TemplateView):
+    """For staff only: urls.py checks it."""
+    template_name = 'oscar/dashboard/assistant/switch.html'
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(
+            is_on=limits.is_on(), use=limits.get_use(),
+            daily_limit=limits.DAILY_LIMIT, **kwargs)
+
+    def post(self, request):
+        # The button says what it does, so a second click changes nothing.
+        choice = request.POST.get('switch')
+        if choice in ('on', 'off'):
+            limits.turn(choice == 'on')
+            messages.success(request, f'The assistant is {choice}.')
+        return redirect('assistant-switch')

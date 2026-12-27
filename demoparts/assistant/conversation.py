@@ -11,7 +11,7 @@ from uuid import uuid4
 
 from django.core.cache import caches
 
-from demoparts.assistant import model
+from demoparts.assistant import limits, model
 from demoparts.assistant.model import Outcome, Reply
 from demoparts.assistant.questions import QUESTIONS, answer_question
 
@@ -66,6 +66,7 @@ class Conversation:
     turns: list = field(default_factory=list)
     draft: str = ''  # a message without an answer; it stands in the field
     is_not_available: bool = False  # the page says so once, then the field is back
+    is_counted: bool = False  # in the number of conversations of the day
 
     @property
     def is_full(self):
@@ -101,6 +102,15 @@ def add_message(number, message):
         conversation = load(number)
         if conversation.is_full:
             return
+        # The switch is read here only: an answer that has started is finished.
+        if not limits.is_open():
+            conversation.is_not_available = True
+            conversation.draft = message
+            store.set(number, conversation)
+            return
+        if not conversation.is_counted:
+            limits.count_conversation()
+            conversation.is_counted = True
         conversation.draft = ''
         store.set(number, conversation)
         reply = get_reply(conversation.turns, message)
@@ -123,18 +133,28 @@ def add_message(number, message):
 def get_reply(turns, message):
     """Ask the model, and answer its questions until it has an answer in words."""
     deadline = monotonic() + SECONDS
-    messages = []
+    earlier = []
     # Only the words of earlier turns, without the lookups: prices are always read
     # again. INSTRUCTIONS says so, or the model thinks that it never checked.
     for turn in turns:
         # A message that the model refused could make it refuse all the next ones.
         if turn.is_correct:
-            messages += [
+            earlier += [
                 {'role': 'user', 'content': turn.message},
                 {'role': 'assistant', 'content': turn.answer}]
-    messages.append({'role': 'user', 'content': message})
+    messages = [{'role': 'user', 'content': message}]  # and the lookups for it
     while (seconds_left := deadline - monotonic()) > 0:
-        reply = model.ask_model(INSTRUCTIONS, messages, QUESTIONS, seconds_left)
+        # A long conversation loses its oldest messages, only for the model.
+        while earlier and model.get_size(
+                INSTRUCTIONS, earlier + messages, QUESTIONS) > model.MAX_REQUEST_BYTES:
+            earlier = earlier[2:]
+        day = limits.reserve()
+        if day is None:
+            logger.error('The daily limit is reached, so a request was not sent.')
+            return Reply(Outcome.NOT_AVAILABLE, cost=Decimal(0))
+        reply = model.ask_model(
+            INSTRUCTIONS, earlier + messages, QUESTIONS, seconds_left)
+        limits.settle(day, reply.cost)
         if reply.outcome is not Outcome.QUESTIONS:
             return reply
         messages = messages + [

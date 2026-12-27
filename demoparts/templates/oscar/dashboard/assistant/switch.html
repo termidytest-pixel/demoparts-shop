@@ -1,0 +1,29 @@
+{% extends "oscar/dashboard/layout.html" %}
+
+{% block title %}Help me choose | {{ block.super }}{% endblock %}
+
+{% block breadcrumbs %}
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url "dashboard:index" %}">Dashboard</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Help me choose</li>
+        </ol>
+    </nav>
+{% endblock %}
+
+{% block headertext %}Help me choose{% endblock %}
+
+{% block dashboard_content %}
+    <div class="card card-body bg-light">
+        <p>The assistant is <strong>{% if is_on %}on{% else %}off{% endif %}</strong>.</p>
+        <p>Today, from midnight UTC: ${{ use.cost|floatformat:4 }} of ${{ daily_limit }}, conversations: {{ use.conversations }}.</p>
+        <form method="post">
+            {% csrf_token %}
+            {% if is_on %}
+                <button class="btn btn-danger" type="submit" name="switch" value="off">Switch off</button>
+            {% else %}
+                <button class="btn btn-primary" type="submit" name="switch" value="on">Switch on</button>
+            {% endif %}
+        </form>
+    </div>
+{% endblock %}
