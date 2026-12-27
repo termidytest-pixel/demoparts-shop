@@ -301,3 +301,23 @@ class SeveralProblemsTests(SimpleTestCase):
     def test_r09_processor_and_memory_problems_come_together(self):
         problems = check_build([CPU_0103, MB_0203, RAM_0301])
         self.assertEqual([problem.rule for problem in problems], ['R-01', 'R-02'])
+
+
+class OtherKindTests(SimpleTestCase):
+    # Its values would fail every check if it were one of the six kinds.
+    CABLE = Part(
+        'cable', 'SATA cable', quantity=2,
+        data={'socket': 'SATA', 'memory_type': 'SATA', 'length_mm': 9999,
+              'max_gpu_length_mm': 1, 'power_w': 9999})
+
+    def test_r18_other_kind_is_ignored(self):
+        good_build = [CPU_0101, MB_0201, RAM_0301, GPU_0402, CASE_0502, PSU_0601]
+        self.assertEqual(check_build([*good_build, self.CABLE]), [])
+        # Nothing is known about it: no R-05 text either.
+        self.assertEqual(
+            check_build([*good_build, replace(self.CABLE, data={})]), [])
+
+    def test_r18_six_kinds_next_to_other_kind_are_checked(self):
+        [problem] = check_build([self.CABLE, CPU_0101, MB_0202])
+        self.assertEqual(problem.rule, 'R-01')
+        self.assertEqual(problem.parts, (CPU_0101, MB_0202))

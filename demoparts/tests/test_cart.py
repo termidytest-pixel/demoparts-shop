@@ -1,5 +1,5 @@
 from demoparts.tests.base import (
-    GOOD_BUILD, Product, R01_START, R01_TEXT, R02_START, R02_TEXT, R03_START, R03_TEXT,
+    CABLE, GOOD_BUILD, Product, R01_START, R01_TEXT, R02_START, R02_TEXT, R03_START, R03_TEXT,
     R04_START, R04_TEXT, R05_START, R05_TEXT, R12_START, ShopTestCase, r12_text)
 
 
@@ -177,3 +177,26 @@ class CartFitTests(ShopTestCase):
         [form] = response.context['formset'].forms
         self.assertEqual(form.instance.product.upc, 'MB-0201')
         self.assertEqual(form.instance.quantity, 1)
+
+    def test_r18_cable_gives_no_warning_in_cart(self):
+        self.create_cable()
+        self.add(*GOOD_BUILD, CABLE, CABLE)
+        self.assertCountEqual(self.cart_skus(), [*GOOD_BUILD, CABLE])
+        response = self.cart()
+        self.assertEqual(response.context['fit_problems'], [])
+        self.assertNotContains(response, R05_START)
+        self.assertNotContains(response, R12_START)
+
+    def test_r18_parts_next_to_cable_are_checked_in_cart(self):
+        self.create_cable()
+        self.add('CPU-0101', 'MB-0202', CABLE)
+        response = self.cart()
+        self.assertContains(response, R01_TEXT, count=1)
+        self.assertEqual(len(response.context['fit_problems']), 1)
+
+    def test_r18_renamed_kind_is_still_checked_in_cart(self):
+        self.add('CPU-0101', 'MB-0202')
+        self.rename_kind('Motherboard', 'Mainboard')
+        self.assertContains(self.cart(), R01_TEXT, count=1)
+        self.import_parts()
+        self.assertContains(self.cart(), R01_TEXT, count=1)

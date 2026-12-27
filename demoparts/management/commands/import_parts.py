@@ -16,6 +16,9 @@ from django.db import transaction
 from oscar.apps.catalogue.categories import create_from_breadcrumbs
 from oscar.core.loading import get_model
 
+from demoparts.compat import (
+    CASE, GRAPHICS_CARD, MEMORY, MOTHERBOARD, POWER_SUPPLY, PROCESSOR)
+
 Partner = get_model('partner', 'Partner')
 StockRecord = get_model('partner', 'StockRecord')
 Product = get_model('catalogue', 'Product')
@@ -31,20 +34,21 @@ MEMORY_TYPE = ('memory_type', 'Memory type', 'text')
 FORM_FACTOR = ('form_factor', 'Form factor', 'text')
 LENGTH = ('length_mm', 'Length (mm)', 'integer')
 
-# CSV category -> (product type, shop category, attributes).
+# CSV category -> (slug of the product type, its first name, shop category,
+# attributes). The fit module knows a type by its slug; staff can change the name.
 # An attribute is (CSV column and attribute code, label, type).
 CATEGORIES = {
-    'processor': ('Processor', 'Processors', [
+    'processor': (PROCESSOR, 'Processor', 'Processors', [
         MAKER, SOCKET, ('power_w', 'Power draw (W)', 'integer')]),
-    'motherboard': ('Motherboard', 'Motherboards', [
+    'motherboard': (MOTHERBOARD, 'Motherboard', 'Motherboards', [
         MAKER, SOCKET, MEMORY_TYPE, FORM_FACTOR]),
-    'memory': ('Memory', 'Memory', [MAKER, MEMORY_TYPE]),
-    'graphics card': ('Graphics card', 'Graphics cards', [
+    'memory': (MEMORY, 'Memory', 'Memory', [MAKER, MEMORY_TYPE]),
+    'graphics card': (GRAPHICS_CARD, 'Graphics card', 'Graphics cards', [
         MAKER, LENGTH, ('power_w', 'Power draw (W)', 'integer')]),
-    'case': ('Case', 'Cases', [
+    'case': (CASE, 'Case', 'Cases', [
         MAKER, FORM_FACTOR, ('fits_boards', 'Fits motherboards', 'text'),
         ('max_gpu_length_mm', 'Max graphics card length (mm)', 'integer')]),
-    'power supply': ('Power supply', 'Power supplies', [
+    'power supply': (POWER_SUPPLY, 'Power supply', 'Power supplies', [
         MAKER, FORM_FACTOR, LENGTH,
         ('power_w', 'Power output (W)', 'integer')]),
 }
@@ -91,7 +95,7 @@ class Command(BaseCommand):
         sku = row['sku']
         if row['category'] not in CATEGORIES:
             raise CommandError(f"{sku}: unknown category {row['category']!r}")
-        type_name, category_name, attributes = CATEGORIES[row['category']]
+        type_slug, type_name, category_name, attributes = CATEGORIES[row['category']]
 
         # Never drop a technical value silently.
         known = {code for code, _, _ in attributes}
@@ -100,7 +104,8 @@ class Command(BaseCommand):
                 raise CommandError(
                     f"{sku}: {column} is not set up for {row['category']}")
 
-        product_class, _ = ProductClass.objects.get_or_create(name=type_name)
+        product_class, _ = ProductClass.objects.get_or_create(
+            slug=type_slug, defaults={'name': type_name})
         for code, label, kind in attributes:
             ProductAttribute.objects.update_or_create(
                 product_class=product_class, code=code,
