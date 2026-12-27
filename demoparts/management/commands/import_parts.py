@@ -2,6 +2,7 @@
 
 Safe to run again: products are matched by SKU and updated in place. Stock is
 set only when a part is first created, so a re-run does not undo sales.
+The search index is updated at the end.
 """
 import csv
 import re
@@ -9,6 +10,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from django.conf import settings
+from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from oscar.apps.catalogue.categories import create_from_breadcrumbs
@@ -67,16 +69,20 @@ class Command(BaseCommand):
             'path', nargs='?', type=Path,
             default=settings.BASE_DIR / 'data' / 'parts.csv')
 
-    @transaction.atomic
     def handle(self, *args, path, **options):
         with path.open(newline='', encoding='utf-8-sig') as f:
             rows = list(csv.DictReader(f))
 
-        partner, _ = Partner.objects.update_or_create(
-            code='demoparts', defaults={'name': 'DemoParts'})
         created_count = 0
-        for row in rows:
-            created_count += self.load(row, partner)
+        with transaction.atomic():
+            partner, _ = Partner.objects.update_or_create(
+                code='demoparts', defaults={'name': 'DemoParts'})
+            for row in rows:
+                created_count += self.load(row, partner)
+
+        # Saving a product indexes it before its category and price are saved,
+        # so index the products again now that everything is in place.
+        call_command('update_index', verbosity=0)
         self.stdout.write(self.style.SUCCESS(
             f'{len(rows)} parts read: {created_count} created, '
             f'{len(rows) - created_count} updated.'))
