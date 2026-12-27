@@ -12,8 +12,10 @@ import urllib.request
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
 
 RULE = re.compile(r"R-\d\d")
+READ_ONLY = ToolAnnotations(read_only_hint=True)  # Claude Code allows these tools in plan mode
 server = MCPServer("jira")
 
 
@@ -64,7 +66,7 @@ def short(issue: dict) -> dict:
             "status": fields["status"]["name"], "labels": fields["labels"]}
 
 
-@server.tool()
+@server.tool(annotations=READ_ONLY)
 def list_tickets(status: str = "") -> list[dict]:
     """List the tickets of the project, the oldest first. Status is optional, for example "To Do"."""
     jql = f'project = "{os.environ["JIRA_PROJECT"]}"'
@@ -80,11 +82,12 @@ def list_tickets(status: str = "") -> list[dict]:
         body["nextPageToken"] = page["nextPageToken"]
 
 
-@server.tool()
+@server.tool(annotations=READ_ONLY)
 def get_ticket(key: str) -> dict:
-    """Read one ticket with its description, for example SHOP-12."""
-    issue = call("GET", f"/issue/{check_key(key)}?fields=summary,status,labels,description")
-    return short(issue) | {"description": from_jira(issue["fields"]["description"]).strip()}
+    """Read one ticket with its description and comments, for example SHOP-12."""
+    issue = call("GET", f"/issue/{check_key(key)}?fields=summary,status,labels,description,comment")
+    return short(issue) | {"description": from_jira(issue["fields"]["description"]).strip(),
+                           "comments": [from_jira(comment["body"]).strip() for comment in issue["fields"]["comment"]["comments"]]}
 
 
 @server.tool()
