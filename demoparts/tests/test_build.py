@@ -131,9 +131,37 @@ class BuildPageTests(ShopTestCase):
     def shown_problems(self):
         """(class, text) of every text above the drawing."""
         above = self.page.content.decode().split('<div class="mat">')[0]
+        # "everywhere" only says that a laptop shows the text here too (R-17).
         return [
-            (css, unescape(text)) for css, text
+            (css.removesuffix(' everywhere'), unescape(text)) for css, text
             in re.findall(r'<p class="(problem[^"]*)">(.*?)</p>', above, re.S)]
+
+    def drawn_problems(self):
+        """{spot: [(class, text), ...]} for the texts in the drawing (R-15)."""
+        html = self.page.content.decode()
+        drawn = {}
+        for spot, texts in re.findall(
+                r'<div(?: class="([^"]*)")?>((?:\s*<p class="note.*?</p>)+)', html, re.S):
+            drawn[spot.removeprefix('notes ') or 'at-power-supply'] = [
+                (css, unescape(text)) for css, text
+                in re.findall(r'<p class="(note[^"]*)">(.*?)</p>', texts, re.S)]
+        # Every text in the drawing is in one of the spots.
+        self.assertEqual(html.count('<p class="note'), sum(map(len, drawn.values())))
+        return drawn
+
+    def assert_wrong(self, *names):
+        """These places, and no others, are red under "Your build" and in the drawing."""
+        html = self.page.content.decode()
+        [places] = re.findall(r'<ul class="places">(.*?)</ul>', html, re.S)
+        self.assertEqual(
+            [name.lower() for name in re.findall(
+                r'<b>([^<]*)</b>\s*<span class="bad">', places)], list(names))
+        [drawing] = re.findall(r'<svg.*?</svg>', html, re.S)
+        self.assertCountEqual(
+            [name.lower() for name in re.findall(
+                r'<a [^>]*class="[^"]*\bwrong\b.*?<text[^>]*>'
+                r'(Processor|Motherboard|Memory|Graphics card|Case|Power supply)',
+                drawing, re.S)], names)
 
     def listed(self):
         """{part number: (address, "Sold out" or '', [(class, text), ...])}"""
@@ -282,6 +310,70 @@ class BuildPageTests(ShopTestCase):
         self.assertEqual(
             [sku for sku, texts in self.reasons().items() if R05_TEXT in texts],
             ['CASE-0503'])
+
+    def test_r15_good_build_has_no_problem_in_the_drawing(self):
+        self.choose(*GOOD_BUILD)
+        self.assertContains(self.page, '<h1>Build your PC</h1>', html=True)
+        self.assert_total('$972.96')
+        self.assertEqual(self.drawn_problems(), {})
+        self.assert_wrong()
+        for mark in ('class="gap"', 'class="limit"', '<g transform'):
+            self.assertNotContains(self.page, mark)
+
+    def test_r15_processor_text_stands_in_the_drawing(self):
+        self.sell_out('MB-0201')
+        self.choose('CPU-0101', 'MB-0202', 'RAM-0301', 'CASE-0502')
+        self.assert_problems(R01_TEXT)  # above the drawing, for a phone
+        self.assertEqual(
+            self.drawn_problems(), {'at-processor': [('note', R01_TEXT)]})
+        self.assert_wrong('processor', 'motherboard')
+        self.assertContains(self.page, 'class="gap"', count=1)
+        self.assertContains(self.page, '<g transform', count=1)
+
+    def test_r15_other_rules_stand_in_the_drawing(self):
+        self.choose('RAM-0302', 'MB-0201')
+        self.assertEqual(self.drawn_problems(), {'at-memory': [('note', R02_TEXT)]})
+        self.assert_wrong('motherboard', 'memory')
+        self.assertContains(self.page, 'class="gap"', count=2)
+
+        self.go(reverse('build'))
+        self.choose('GPU-0401', 'CASE-0501')
+        self.assertEqual(
+            self.drawn_problems(), {'at-graphics-card': [('note', R03_TEXT)]})
+        self.assert_wrong('graphics card', 'case')
+        # The card starts at 60, and the case takes up to 338 mm.
+        self.assertContains(self.page, '<path class="limit" d="M398 282V376"/>')
+
+        self.go(reverse('build'))
+        self.choose('CPU-0102', 'GPU-0401', 'PSU-0601')
+        self.assertEqual(
+            self.drawn_problems(), {'at-power-supply': [('note', R04_TEXT)]})
+        self.assert_wrong('processor', 'graphics card', 'power supply')
+
+    def test_r15_unknown_value_is_in_the_drawing_and_not_red(self):
+        self.clear_value('CASE-0503', 'max_gpu_length_mm')
+        self.choose('GPU-0401', 'CASE-0503')
+        self.assert_problems(R05_TEXT, css='problem unknown')
+        self.assertEqual(
+            self.drawn_problems(), {'at-graphics-card': [('note unknown', R05_TEXT)]})
+        self.assert_wrong()
+
+    def test_r15_texts_at_the_same_spot_both_show(self):
+        self.clear_value('CPU-0101', 'power_w')
+        self.choose('CPU-0101', 'MB-0202', 'GPU-0402', 'PSU-0601')
+        self.assertEqual(self.drawn_problems(), {'at-processor': [
+            ('note', R01_TEXT),
+            ('note unknown', 'We cannot check this: we do not know the power draw '
+                             'of Intel Core i5-12400F processor.')]})
+        self.assert_wrong('processor', 'motherboard')
+
+    def test_r15_broken_check_is_not_in_the_drawing(self):
+        with self.broken_check():
+            self.choose('CPU-0101', 'MB-0202')
+        self.assertContains(
+            self.page, f'<p class="problem everywhere">{R17_TEXT}</p>', count=1, html=True)
+        self.assertEqual(self.drawn_problems(), {})
+        self.assert_wrong()
 
     def sell_out(self, sku):
         StockRecord.objects.filter(partner_sku=sku).update(num_in_stock=0)

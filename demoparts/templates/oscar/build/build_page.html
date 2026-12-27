@@ -16,10 +16,21 @@
         <section>
             {% include "oscar/partials/alert_messages.html" %}
             <h1>Build your PC</h1>
+            {# On a phone the texts stand here, on a laptop in the drawing: build.css hides one of the two (R-15). The text of R-17 is about no part, so it always stands here. #}
             {% for problem in fit_problems %}
-                <p class="problem{% if not problem.stops_order %} unknown{% endif %}">{{ problem.text }}</p>
+                <p class="problem{% if not problem.stops_order %} unknown{% endif %}{% if problem.rule == "R-17" %} everywhere{% endif %}">{{ problem.text }}</p>
             {% endfor %}
-            <div class="mat">{% include "oscar/build/partials/drawing.html" %}</div>
+            <div class="mat">
+                <div class="plan">
+                    {% include "oscar/build/partials/drawing.html" %}
+                    <div class="notes at-processor">{% include "oscar/build/partials/notes.html" with problems=notes.at_processor %}</div>
+                    <div class="notes at-memory">{% include "oscar/build/partials/notes.html" with problems=notes.at_memory %}</div>
+                    <div class="notes at-the-bottom">
+                        <div class="at-graphics-card">{% include "oscar/build/partials/notes.html" with problems=notes.at_graphics_card %}</div>
+                        <div>{% include "oscar/build/partials/notes.html" with problems=notes.at_power_supply %}</div>
+                    </div>
+                </div>
+            </div>
             <h2 class="chosen">Your build</h2>
             <ul class="places">
                 {% for place in places %}
@@ -27,7 +38,7 @@
                         <a class="place" href="{{ place.open_url }}#parts"{% if place.is_open %} aria-current="true"{% endif %}>
                             <b>{{ place.name|capfirst }}</b>
                             {% if place.part %}
-                                <span>{{ place.part.name }} <span class="no">{{ place.part.sku }}</span></span>
+                                <span{% if place.is_wrong %} class="bad"{% endif %}>{{ place.part.name }} <span class="no">{{ place.part.sku }}</span></span>
                                 <span class="price">{{ place.part.price|currency }}</span>
                             {% else %}
                                 <span class="none">Still missing</span>
