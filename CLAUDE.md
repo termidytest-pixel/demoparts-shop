@@ -56,6 +56,8 @@ Almost all behaviour comes from Oscar; `demoparts/` is a thin layer of settings,
 - Product classes (the kinds) are found by `slug`, never by name, because the fit module knows them by slug. A name that staff changed stays after an import.
 - Menu categories are found by `code` (the same word as the kind's slug, not on the staff form), so the name staff gave them stays too. The import only warns about a second category that an older import made; it never deletes one.
 - The `CATEGORIES` dict maps each CSV category to an Oscar product class, shop category and attributes. A new category, or a technical column newly used by a category, must be added there; a new technical column must also go in `TECHNICAL_COLUMNS`. The command raises an error on unknown categories and on values in unmapped technical columns.
+- A column that is not in `KNOWN_COLUMNS` stops the import before it writes anything: add a new column there, and read it or say there why not.
+- Lengths are stored in whole millimetres. The optional column `unit` (`mm` or `in`) is for the columns in `LENGTH_COLUMNS`; a file without it is in mm, and a length with an empty or other unit stops the import. The room in a case is rounded down and the length of a part up, so rounding never makes a part fit.
 - The whole import is one database transaction, but index writes are not rolled back with it. Run `rebuild_index --noinput` after a failed import.
 
 ### Search index
