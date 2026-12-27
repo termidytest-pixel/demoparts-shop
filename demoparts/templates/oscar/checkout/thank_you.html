@@ -1,11 +1,37 @@
 {% extends "oscar/checkout/thank_you.html" %}
 {% load i18n %}
 
-{% block payment_info %}
-    <div class="sub-header">
-        <h2>{% trans "Payment" %}</h2>
+{# R-14. Oscar's sentence about an email has no block of its own, so this repeats Oscar's frame and fills it with Oscar's own blocks. #}
+{% block content %}
+    <p class="lead">
+        {% if order.user %}
+            {% url 'customer:order' order_number=order.number as order_url %}
+            {% blocktrans trimmed %}
+                Your order has been placed. We do not send emails. You can find this order in <a href="{{ order_url }}">your account</a>.
+            {% endblocktrans %}
+        {% else %}
+            {% trans "Your order has been placed. We do not send emails, so please write down your order number." %}
+        {% endif %}
+    </p>
+    <p class="lead">{% trans "Order number" %}: <strong>{{ order.number }}</strong></p>
+
+    <div class="row shipping-payment">
+        <div class="col-sm-6">
+            {% block shipping_info %}{{ block.super }}{% endblock %}
+        </div>
+        <div class="col-sm-6">
+            {% block payment_info %}
+                <div class="sub-header">
+                    <h2>{% trans "Payment" %}</h2>
+                </div>
+                <div class="card card-body bg-light">
+                    {% include "oscar/checkout/partials/cash_payment.html" %}
+                </div>
+            {% endblock %}
+        </div>
     </div>
-    <div class="card card-body bg-light">
-        {% include "oscar/checkout/partials/cash_payment.html" %}
-    </div>
+
+    {% block order_contents %}{{ block.super }}{% endblock %}
+    {% block order_tracking %}{{ block.super }}{% endblock %}
+    {% block order_actions %}{{ block.super }}{% endblock %}
 {% endblock %}

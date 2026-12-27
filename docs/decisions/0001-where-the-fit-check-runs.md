@@ -3,7 +3,7 @@
 **Status:** decided by the architect on 2026-12-27, in review. Written for django-oscar 4.2.1.
 
 ## The question
-Where do the fit checks (R-01 to R-05, R-12) run, and how do our module and the shop talk to each other?
+Where do the fit checks (R-01 to R-05, R-12, and R-27, added in SHOP-33) run, and how do our module and the shop talk to each other?
 
 In all three options the module is `demoparts/compat`, with one function, `check_build(parts)`. It gets parts and returns problems. It knows nothing about carts, pages or orders. The shop calls the module, never the other way round. The build page and the cart only show the answer. The options differ in **who stops the order**.
 
@@ -33,7 +33,7 @@ The review found four rules without a place in the design. Each one gets a place
 | Rule | Where it will live |
 |---|---|
 | **R-13** Cash when the parcel arrives | Our copy of the checkout, `demoparts/apps/checkout/` (decision 1). Its texts: `payment_details.html`, `preview.html` and `thank_you.html` (added in SHOP-10) in `demoparts/templates/oscar/checkout/` |
-| **R-14** The demo shop text on every page | One small template in `demoparts/templates/oscar/partials/`. Our versions of the Oscar templates that draw a whole page show it: `layout.html`, `error.html`, `500.html`, `checkout/layout.html`, `dashboard/layout.html`, `dashboard/login.html`. `demoparts/urls.py` must also name Oscar's error pages (`handler403`, `handler404`, `handler500` in `oscar/views`): today it does not, so an address that does not exist gets Django's own page. Two more pages are Django's own (added in SHOP-11): the admin, `demoparts/templates/admin/base.html`, for which `demoparts` stands first in `INSTALLED_APPS`, and the page for an expired form, `demoparts/templates/403_csrf.html` |
+| **R-14** The demo shop text on every page | One small template in `demoparts/templates/oscar/partials/`. Our versions of the Oscar templates that draw a whole page show it: `layout.html`, `error.html`, `500.html`, `checkout/layout.html`, `dashboard/layout.html`, `dashboard/login.html`. `demoparts/urls.py` must also name Oscar's error pages (`handler403`, `handler404`, `handler500` in `oscar/views`): today it does not, so an address that does not exist gets Django's own page. Two more pages are Django's own (added in SHOP-11): the admin, `demoparts/templates/admin/base.html`, for which `demoparts` stands first in `INSTALLED_APPS`, and the page for an expired form, `demoparts/templates/403_csrf.html`. The texts about emails on the last page of the checkout are in `checkout/thank_you.html` (added in SHOP-29) |
 | **R-06**, the cart half: the build replaces the cart | A new view in our copy of the cart, `demoparts/apps/basket/views.py`: it empties the cart and adds the parts, both or neither. The "Your cart is not empty" text and the button that cannot be clicked: the template of the build page |
 | **R-09** The old notice is gone | We delete it from `demoparts/apps/basket/views.py` (`show_fit_notice`) and `demoparts/templates/oscar/basket/partials/basket_content.html`. The texts of the module take its place |
 

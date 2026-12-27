@@ -6,3 +6,4 @@ media/
 whoosh_index/
 staticfiles/
 .claude/worktrees/
+.playwright-mcp/

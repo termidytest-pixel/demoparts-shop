@@ -3,13 +3,12 @@
 Each rule names its wish from the business requirements (B-1 to B-21).
 
 - Parts are given by part number. **Text in bold quotes is exactly what the customer reads.**
-- "No warning" means that the page shows none of the texts of R-01 to R-05, R-12 and R-17. On the build page this is about the chosen parts; the lists can still show texts next to other parts (R-07).
+- "No warning" means that the page shows none of the texts of R-01 to R-05, R-12, R-17 and R-27. On the build page this is about the chosen parts; the lists can still show texts next to other parts (R-07).
 - A fit check runs only when all the parts it compares are there; until then the page says nothing about it.
-- We do not check the motherboard against the case: MB-0204 with CASE-0501 gives no warning and can be ordered.
 
 ## Fit checks
 
-**The good build** passes all four checks: CPU-0101, MB-0201, RAM-0301, GPU-0402, CASE-0502, PSU-0601. No warning, and it can be ordered.
+**The good build** passes all five checks: CPU-0101, MB-0201, RAM-0301, GPU-0402, CASE-0502, PSU-0601. No warning, and it can be ordered.
 
 **R-01 (B-3, B-6) The processor fits the motherboard.** Both have the same socket.
 *Checked:* build page, cart, checkout.
@@ -33,7 +32,15 @@ Each rule names its wish from the business requirements (B-1 to B-21).
 - Does not fit: CPU-0102 + GPU-0401 + PSU-0601. **"The power supply is too weak: AMD Ryzen 9 7900X (170 W) and ASUS TUF Gaming GeForce RTX 5080 16GB GDDR7 OC Edition (360 W) need 530 W together, 689 W with the 30% reserve. Corsair CX Series CX650 gives 650 W."**
 - The limit, in a test copy with CPU-0102 (170 W) and PSU-0601: set the power draw of GPU-0401 to 330 W, 500 W together: no warning. Set it to 331 W: the R-04 text with 331 W, 501 W and 652 W.
 
-**R-05 (B-7) Missing data does not stop the customer.** The other checks still run. The text is **"We cannot check this: we do not know the (value) of (part)."**, once for each missing value. The values: processor **"socket"**, **"power draw"**; motherboard **"socket"**, **"memory type"**; memory **"memory type"**; graphics card **"length"**, **"power draw"**; case **"maximum graphics card length"**; power supply **"power output"**.
+**R-27 (B-3, B-6) The motherboard fits the case.** The size of the motherboard is one of the sizes that the case takes. The text names all the sizes that the case takes, in the order of our data.
+*Checked:* build page, cart, checkout.
+- Fits: the good build, a micro-ATX motherboard in a case for mini-ITX and micro-ATX.
+- Does not fit: MB-0204 + CASE-0501. **"The motherboard does not fit the case: ASUS PRIME B850-PLUS WIFI is ATX, ASUS Prime AP201 MicroATX Case takes mini-ITX and micro-ATX."**
+- The limit, with CASE-0505, which takes only the smallest size: MB-0206 (mini-ITX): no warning. MB-0201, one size bigger: **"The motherboard does not fit the case: ASUS PRIME B760M-A AX is micro-ATX, NZXT H2 Flow takes mini-ITX."**
+- Missing data, as in R-05: clear the motherboard sizes of CASE-0503 in a test copy. MB-0204 + CASE-0503: **"We cannot check this: we do not know the motherboard sizes of NZXT H5 Flow."** The order goes through.
+- CASE-0503 and CASE-0504 also take "E-ATX up to 277 mm". We sell no E-ATX motherboard and have no data about the width of a motherboard, so this rule does not say what happens with one.
+
+**R-05 (B-7) Missing data does not stop the customer.** The other checks still run. The text is **"We cannot check this: we do not know the (value) of (part)."**, once for each missing value. The values: processor **"socket"**, **"power draw"**; motherboard **"socket"**, **"memory type"**, **"size"**; memory **"memory type"**; graphics card **"length"**, **"power draw"**; case **"maximum graphics card length"**, **"motherboard sizes"**; power supply **"power output"**.
 *Checked:* build page (also next to the part in the list) and cart show the text; the checkout lets the order through.
 - No real part has a gap, so clear the maximum graphics card length of CASE-0503 in a test copy. GPU-0401 + CASE-0503: **"We cannot check this: we do not know the maximum graphics card length of NZXT H5 Flow."** The order goes through. On the build page, with only GPU-0401 chosen, this text is already next to CASE-0503 in the list.
 
@@ -47,7 +54,7 @@ Each rule names its wish from the business requirements (B-1 to B-21).
 - No part is chosen and CPU-0103 is in the cart: **"Put the build in the cart"** cannot be clicked, and the cart keeps CPU-0103. Choose CPU-0101: it can be clicked. Click **"Remove"** next to CPU-0101: it cannot be clicked again.
 - On the page of CPU-0101 and in the cart, click **"Build your PC"** in the menu: the build page opens.
 
-**R-07 (B-2) Parts that do not fit stay in the list and can be chosen.** The reason is next to the part, in the words of R-01 to R-04. A part is compared with the parts in the other places. A part can also be sold out: then it has both texts and cannot be chosen (R-16).
+**R-07 (B-2) Parts that do not fit stay in the list and can be chosen.** The reason is next to the part, in the words of R-01 to R-04 and R-27. A part is compared with the parts in the other places. A part can also be sold out: then it has both texts and cannot be chosen (R-16).
 *Checked:* build page.
 - With CPU-0101 chosen, all six motherboards are in the list. MB-0202, MB-0204 and MB-0206 have the R-01 text next to them; the others have nothing. Choose MB-0202: it takes the motherboard place, the R-01 text stays on the page, and the click puts both parts in the cart.
 
@@ -55,7 +62,7 @@ Each rule names its wish from the business requirements (B-1 to B-21).
 *Checked:* build page. The cart and the checkout say nothing about missing parts.
 - CPU-0101 + MB-0201 + RAM-0301: **"Still missing: graphics card, case, power supply."** and **"We do not sell drives and coolers."** These three parts can be ordered.
 
-**R-15 (B-5) The page looks like the chosen mockup.** The product owner chose the open case: `docs/mockups/build-page.html`. The page title is **"Build your PC"**. On a laptop the texts of R-01 to R-04 stand in the drawing, at the parts that do not fit; on a phone they stand above the drawing. The text of R-05 stands in the same places, in a calmer colour than red: it does not stop the customer. The mockup does not show that text. Two sizes are compared, a laptop (1280 pixels wide) and a phone (390 pixels wide): the same blocks in the same places, the same colours and fonts. Small differences in spacing are fine. Texts and prices come from these rules, not from the mockup.
+**R-15 (B-5) The page looks like the chosen mockup.** The product owner chose the open case: `docs/mockups/build-page.html`. The page title is **"Build your PC"**. On a laptop the texts of R-01 to R-04 and R-27 stand in the drawing, at the parts that do not fit; on a phone they stand above the drawing. The text of R-05 stands in the same places, in a calmer colour than red: it does not stop the customer. The mockup does not show the texts of R-05 and R-27. Two sizes are compared, a laptop (1280 pixels wide) and a phone (390 pixels wide): the same blocks in the same places, the same colours and fonts. Small differences in spacing are fine. Texts and prices come from these rules, not from the mockup.
 *Checked:* build page.
 - The good build, next to the mockup opened with `#good` at the end of its address, at 1280 and at 390: the same look, and **"Total: $972.96"** whatever the mockup shows.
 - CPU-0101, MB-0202, RAM-0301 and CASE-0502, with the stock of MB-0201 set to 0 in a test copy, next to the mockup opened without `#good`: the same look. The R-01 text is in the drawing at the processor and the motherboard at 1280, and above the drawing at 390.
@@ -71,7 +78,7 @@ Each rule names its wish from the business requirements (B-1 to B-21).
 *Checked:* build page, cart.
 - CPU-0103 + MB-0203 + RAM-0301: the R-01 text and the R-02 text, both with ASUS PRIME B760M-A D4-CSM. Replace MB-0203 with MB-0202: no warning.
 
-**R-10 (B-8) The cart is never blocked by R-01 to R-05, R-12 or R-17.** Such parts can be added, kept and removed.
+**R-10 (B-8) The cart is never blocked by R-01 to R-05, R-12, R-17 or R-27.** Such parts can be added, kept and removed.
 *Checked:* cart.
 - With MB-0202 in the cart, add CPU-0101 from its product page: it goes in, and the cart shows the R-01 text.
 
@@ -90,7 +97,7 @@ Each rule names its wish from the business requirements (B-1 to B-21).
 *Checked:* checkout.
 - The good build, payment step: **"You pay in cash when the parcel arrives."** The order can be placed.
 
-**R-17 (B-8, B-9) When the fit check itself is broken, nobody checks out.** This is a fault on our side, not missing data (R-05). The text is **"We cannot check right now if your parts fit together, so you cannot check out. Please try again later."** It shows once, in place of all the texts of R-01 to R-05 and R-12. The build page and the cart keep working: parts can be chosen, added and removed. The checkout takes the customer back to the cart with this text and without the "You cannot check out yet" text of R-11. When the check works again, the checkout opens again.
+**R-17 (B-8, B-9) When the fit check itself is broken, nobody checks out.** This is a fault on our side, not missing data (R-05). The text is **"We cannot check right now if your parts fit together, so you cannot check out. Please try again later."** It shows once, in place of all the texts of R-01 to R-05, R-12 and R-27. The build page and the cart keep working: parts can be chosen, added and removed. The checkout takes the customer back to the cart with this text and without the "You cannot check out yet" text of R-11. When the check works again, the checkout opens again.
 *Checked:* build page, cart, checkout.
 - The checkout is open with the good build. In a test copy, break the check on purpose, then press "Place order": back to the cart with the R-17 text, no order is made, and all six parts are still in the cart. Remove GPU-0402: it goes out, and the text stays. Put it back and repair the check: no warning, and the order can be placed. Test it as a guest and as a signed-in customer.
 - The check is broken and the good build is chosen on the build page: the R-17 text and **"Total: $972.96"**. The click still puts the six parts in the cart.
@@ -104,9 +111,11 @@ Each rule names its wish from the business requirements (B-1 to B-21).
 
 ## All pages
 
-**R-14 (B-12) Every page says that this is a demo shop.** Also the account pages, the staff pages and the "not found" page.
-*Checked:* build page, cart, checkout, every other page.
+**R-14 (B-12) Every page says that this is a demo shop.** Also the account pages, the staff pages and the "not found" page. We send no emails, so the last page of the checkout says so. It shows the order number, and nothing on it says that an email has been sent.
+*Checked:* build page, cart, checkout, every other page; the texts about emails only on the last page of the checkout.
 - The page of CPU-0101, and an address that does not exist: **"Demo shop: nothing is sold here. Do not enter real personal data. This shop is not connected with the makers of the parts."**
+- A guest orders the good build. The last page has the order number and **"Your order has been placed. We do not send emails, so please write down your order number."** Nothing on the page says that an email has been sent.
+- A signed-in customer orders the good build. The last page has the order number and **"Your order has been placed. We do not send emails. You can find this order in your account."** The words "your account" are a link to this order. Nothing on the page says that an email has been sent.
 
 ## Help me choose
 
@@ -162,7 +171,7 @@ The fit checks are a separate part of our shop, the **fit module**. The shop ask
 - which rule it is, for example R-01;
 - the text for the customer, word for word as in that rule;
 - which parts it is about;
-- whether it stops the order: yes for R-01 to R-04 and R-12, no for R-05.
+- whether it stops the order: yes for R-01 to R-04, R-12 and R-27, no for R-05.
 
 **The special cases:**
 
