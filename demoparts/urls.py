@@ -18,6 +18,7 @@ urlpatterns = [
     path('admin/', admin.site.urls),
 
     path('build-your-pc/', BuildView.as_view(), name='build'),
+    path('accounts/saved-builds/', include('demoparts.saved_builds.urls')),
 
     path('', include(apps.get_app_config('oscar').urls[0])),
 ]
