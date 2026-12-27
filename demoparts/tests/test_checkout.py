@@ -2,7 +2,7 @@ from django.urls import reverse
 
 from demoparts.tests.base import (
     CABLE, GOOD_BUILD, Order, R01_START, R01_TEXT, R02_TEXT, R03_TEXT, R04_TEXT,
-    R05_TEXT, R11_TEXT, ShopTestCase, r12_text)
+    R05_TEXT, R11_TEXT, R13_TEXT, ShopTestCase, r12_text)
 
 # Everything fits. With GPU-0401 added, only R-04 fails.
 AMD_BUILD = ('CPU-0102', 'MB-0202', 'RAM-0301', 'GPU-0402', 'CASE-0502', 'PSU-0601')
@@ -268,3 +268,49 @@ class CheckoutFitTests(ShopTestCase):
         self.add('MB-0202')
         self.assert_back_in_cart_r12(
             self.place_order(), r12_text('2 motherboards'), R01_TEXT)
+
+
+class CashPaymentTests(ShopTestCase):
+    def assert_payment_step_says_cash(self):
+        response = self.client.get(reverse('checkout:payment-details'))
+        self.assertContains(response, R13_TEXT, count=1)
+        self.assertNotContains(response, 'needs implementing')
+        self.assertNotContains(response, 'django-oscar-')
+        # Nothing to fill in or choose, so no card and no other way to pay.
+        for field in ('<input', '<select', '<textarea', '<iframe'):
+            self.assertNotContains(response, field)
+        self.assertContains(
+            response, f'id="view_preview" href="{reverse("checkout:preview")}"', count=1)
+
+    def assert_ordered_with_cash(self):
+        preview = self.client.get(reverse('checkout:preview'))
+        self.assertContains(preview, R13_TEXT, count=1)
+        self.assertNotContains(preview, 'Payment details to go here')
+        confirmation = self.place_order()
+        self.assertRedirects(confirmation, reverse('checkout:thank-you'))
+        self.assertContains(confirmation, R13_TEXT, count=1)
+        self.assertNotContains(confirmation, 'No payment was required')
+        self.assertCountEqual(
+            Order.objects.get().lines.values_list('partner_sku', flat=True), GOOD_BUILD)
+
+    def test_r13_payment_step_says_cash_as_guest(self):
+        self.add(*GOOD_BUILD)
+        self.open_checkout(guest=True)
+        self.assert_payment_step_says_cash()
+
+    def test_r13_payment_step_says_cash_signed_in(self):
+        self.sign_in()
+        self.add(*GOOD_BUILD)
+        self.open_checkout(guest=False)
+        self.assert_payment_step_says_cash()
+
+    def test_r13_good_build_is_ordered_with_cash_as_guest(self):
+        self.add(*GOOD_BUILD)
+        self.open_checkout(guest=True)
+        self.assert_ordered_with_cash()
+
+    def test_r13_good_build_is_ordered_with_cash_signed_in(self):
+        self.sign_in()
+        self.add(*GOOD_BUILD)
+        self.open_checkout(guest=False)
+        self.assert_ordered_with_cash()
