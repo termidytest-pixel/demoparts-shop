@@ -1,0 +1,134 @@
+"""Load data/parts.csv into the Oscar catalogue.
+
+Safe to run again: products are matched by SKU and updated in place. Stock is
+set only when a part is first created, so a re-run does not undo sales.
+"""
+import csv
+import re
+from decimal import Decimal
+from pathlib import Path
+
+from django.conf import settings
+from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
+from oscar.apps.catalogue.categories import create_from_breadcrumbs
+from oscar.core.loading import get_model
+
+Partner = get_model('partner', 'Partner')
+StockRecord = get_model('partner', 'StockRecord')
+Product = get_model('catalogue', 'Product')
+ProductAttribute = get_model('catalogue', 'ProductAttribute')
+ProductCategory = get_model('catalogue', 'ProductCategory')
+ProductClass = get_model('catalogue', 'ProductClass')
+
+INITIAL_STOCK = 50
+
+MAKER = ('maker', 'Maker', 'text')
+SOCKET = ('socket', 'Socket', 'text')
+MEMORY_TYPE = ('memory_type', 'Memory type', 'text')
+FORM_FACTOR = ('form_factor', 'Form factor', 'text')
+LENGTH = ('length_mm', 'Length (mm)', 'integer')
+
+# CSV category -> (product type, shop category, attributes).
+# An attribute is (CSV column and attribute code, label, type).
+CATEGORIES = {
+    'processor': ('Processor', 'Processors', [
+        MAKER, SOCKET, ('power_w', 'Power draw (W)', 'integer')]),
+    'motherboard': ('Motherboard', 'Motherboards', [
+        MAKER, SOCKET, MEMORY_TYPE, FORM_FACTOR]),
+    'memory': ('Memory', 'Memory', [MAKER, MEMORY_TYPE]),
+    'graphics card': ('Graphics card', 'Graphics cards', [
+        MAKER, LENGTH, ('power_w', 'Power draw (W)', 'integer')]),
+    'case': ('Case', 'Cases', [
+        MAKER, FORM_FACTOR, ('fits_boards', 'Fits motherboards', 'text'),
+        ('max_gpu_length_mm', 'Max graphics card length (mm)', 'integer')]),
+    'power supply': ('Power supply', 'Power supplies', [
+        MAKER, FORM_FACTOR, LENGTH,
+        ('power_w', 'Power output (W)', 'integer')]),
+}
+TECHNICAL_COLUMNS = (
+    'socket', 'memory_type', 'length_mm', 'max_gpu_length_mm', 'power_w',
+    'form_factor', 'fits_boards',
+)
+
+
+def full_name(maker, name):
+    """Put the maker in front of the name, unless the name already has it."""
+    if re.search(rf'\b{re.escape(maker)}\b', name, re.IGNORECASE):
+        return name
+    return f'{maker} {name}'
+
+
+class Command(BaseCommand):
+    help = 'Load the parts in data/parts.csv into the catalogue.'
+
+    def add_arguments(self, parser):
+        parser.add_argument(
+            'path', nargs='?', type=Path,
+            default=settings.BASE_DIR / 'data' / 'parts.csv')
+
+    @transaction.atomic
+    def handle(self, *args, path, **options):
+        with path.open(newline='', encoding='utf-8-sig') as f:
+            rows = list(csv.DictReader(f))
+
+        partner, _ = Partner.objects.update_or_create(
+            code='demoparts', defaults={'name': 'DemoParts'})
+        created_count = 0
+        for row in rows:
+            created_count += self.load(row, partner)
+        self.stdout.write(self.style.SUCCESS(
+            f'{len(rows)} parts read: {created_count} created, '
+            f'{len(rows) - created_count} updated.'))
+
+    def load(self, row, partner):
+        sku = row['sku']
+        if row['category'] not in CATEGORIES:
+            raise CommandError(f"{sku}: unknown category {row['category']!r}")
+        type_name, category_name, attributes = CATEGORIES[row['category']]
+
+        # Never drop a technical value silently.
+        known = {code for code, _, _ in attributes}
+        for column in TECHNICAL_COLUMNS:
+            if row[column] and column not in known:
+                raise CommandError(
+                    f"{sku}: {column} is not set up for {row['category']}")
+
+        product_class, _ = ProductClass.objects.get_or_create(name=type_name)
+        for code, label, kind in attributes:
+            ProductAttribute.objects.update_or_create(
+                product_class=product_class, code=code,
+                defaults={'name': label, 'type': kind})
+
+        product = Product.objects.filter(upc=sku).first()
+        created = product is None
+        if created:
+            product = Product(upc=sku)
+        product.product_class = product_class
+        title = full_name(row['maker'], row['product_name'])
+        if product.title != title:
+            product.title = title
+            product.slug = ''  # Oscar builds a new one from the title
+        for code, _, kind in attributes:
+            value = row[code] or None
+            if value and kind == 'integer':
+                value = int(value)
+            setattr(product.attr, code, value)
+        product.full_clean(exclude=['slug'])
+        product.save()
+
+        ProductCategory.objects.get_or_create(
+            product=product, category=create_from_breadcrumbs(category_name))
+
+        stock, new_stock = StockRecord.objects.get_or_create(
+            partner=partner, partner_sku=sku,
+            defaults={
+                'product': product,
+                'price_currency': 'USD',
+                'price': Decimal(row['price_usd']),
+                'num_in_stock': INITIAL_STOCK,
+            })
+        if not new_stock:
+            stock.price = Decimal(row['price_usd'])
+            stock.save()
+        return created

@@ -1,0 +1,7 @@
+{% extends "oscar/base.html" %}
+
+{% block extrastyles %}
+    {{ block.super }}
+    {# Room for full part names above the price (Oscar's cards are 380px). #}
+    <style>.product_pod { height: 460px; }</style>
+{% endblock %}
