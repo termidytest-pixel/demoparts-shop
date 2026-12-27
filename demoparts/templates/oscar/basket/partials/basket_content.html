@@ -1,9 +1,8 @@
 {% extends "oscar/basket/partials/basket_content.html" %}
-{% load i18n %}
 
 {% block basket_form_headers %}
-    {% if show_fit_notice %}
-        <p class="alert alert-info">{% trans "We do not check yet if these parts fit each other." %}</p>
-    {% endif %}
+    {% for problem in fit_problems %}
+        <p class="alert alert-danger">{{ problem.text }}</p>
+    {% endfor %}
     {{ block.super }}
 {% endblock %}

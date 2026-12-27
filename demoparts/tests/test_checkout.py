@@ -1,0 +1,52 @@
+from django.urls import reverse
+
+from demoparts.tests.base import (
+    GOOD_BUILD, Order, R01_START, R01_TEXT, R11_TEXT, ShopTestCase)
+
+
+class CheckoutFitTests(ShopTestCase):
+    def assert_back_in_cart(self, response):
+        self.assertRedirects(response, reverse('basket:summary'))
+        self.assertContains(response, R11_TEXT, count=1)
+        self.assertContains(response, R01_TEXT, count=1)
+        self.assertEqual(Order.objects.count(), 0)
+
+    def test_r01_good_build_can_be_ordered(self):
+        self.add(*GOOD_BUILD)
+        self.open_checkout(guest=True)
+        response = self.place_order()
+        self.assertRedirects(response, reverse('checkout:thank-you'))
+        order = Order.objects.get()
+        self.assertCountEqual(
+            order.lines.values_list('partner_sku', flat=True), GOOD_BUILD)
+
+    def test_r11_proceed_to_checkout_goes_back_to_cart(self):
+        self.add('CPU-0101', 'MB-0202')
+        self.assert_back_in_cart(
+            self.client.get(reverse('checkout:index'), follow=True))
+
+    def test_r11_checkout_opens_after_replacing_motherboard(self):
+        self.add('CPU-0101', 'MB-0202')
+        self.assert_back_in_cart(
+            self.client.get(reverse('checkout:index'), follow=True))
+        self.remove('MB-0202')
+        self.add('MB-0201')
+        self.assertNotContains(self.cart(), R01_START)
+        response = self.client.get(reverse('checkout:index'))
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'oscar/checkout/gateway.html')
+        self.assertEqual(Order.objects.count(), 0)
+
+    # The ticket for R-12 adds the text for 2 motherboards to these two.
+    def test_r11_place_order_after_second_tab_as_guest(self):
+        self.add(*GOOD_BUILD)
+        self.open_checkout(guest=True)
+        self.add('MB-0202')
+        self.assert_back_in_cart(self.place_order())
+
+    def test_r11_place_order_after_second_tab_signed_in(self):
+        self.sign_in()
+        self.add(*GOOD_BUILD)
+        self.open_checkout(guest=False)
+        self.add('MB-0202')
+        self.assert_back_in_cart(self.place_order())
