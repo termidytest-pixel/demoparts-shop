@@ -3,12 +3,11 @@
 The build lives only in the address: one parameter for each place, with the
 part number as its value. Every choice is a link to a new address.
 """
-from decimal import Decimal
-
 from django.views.generic import TemplateView
 
 from demoparts.apps.basket.fit import CHECK_IS_BROKEN, check_choice, check_products
-from demoparts.build.parts import PLACES, build_address, get_open_kind, get_parts
+from demoparts.build.parts import (
+    PLACES, build_address, get_open_kind, get_parts, get_total)
 from demoparts.compat import (
     CASE, GRAPHICS_CARD, MEMORY, MOTHERBOARD, POWER_SUPPLY, PROCESSOR)
 
@@ -107,5 +106,5 @@ class BuildView(TemplateView):
                 }
                 for sku, part in parts[open_kind].items()],
             missing=[name for kind, name in PLACES.items() if kind not in chosen],
-            total=sum((part.price for part in chosen.values()), Decimal('0.00')),
+            total=get_total(part.price for part in chosen.values()),
             **kwargs)

@@ -89,6 +89,11 @@ def get_parts(strategy):
     return parts
 
 
+def get_total(prices):
+    """Return the sum of the prices, without the discount for a full set (R-31)."""
+    return sum(prices, Decimal('0.00'))
+
+
 def get_open_kind(parameters):
     kind = parameters.get(OPEN_PARAMETER)
     return kind if kind in PLACES else PROCESSOR

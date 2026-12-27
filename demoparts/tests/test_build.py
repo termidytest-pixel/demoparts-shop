@@ -1,4 +1,5 @@
 import re
+from decimal import Decimal
 from html import unescape
 from html.parser import HTMLParser
 from unittest import mock
@@ -6,6 +7,7 @@ from unittest import mock
 from django.urls import reverse
 from oscar.core.loading import get_model
 
+from demoparts.build.parts import get_total
 from demoparts.compat import check_build
 from demoparts.tests.base import (
     GOOD_BUILD, R01_TEXT, R02_TEXT, R03_TEXT, R04_TEXT, R05_TEXT, R17_TEXT,
@@ -66,6 +68,21 @@ class PutForm(HTMLParser):
     def handle_endtag(self, tag):
         if tag == 'form':
             self.inside = False
+
+
+class TotalTests(ShopTestCase):
+    """The total of a build, without the page (SHOP-80)."""
+
+    def test_r00_total_of_good_build(self):
+        prices = StockRecord.objects.filter(
+            partner_sku__in=GOOD_BUILD).values_list('price', flat=True)
+        self.assertEqual(len(prices), len(GOOD_BUILD))
+        self.assertEqual(get_total(prices), Decimal('972.96'))
+
+    def test_r00_total_of_no_parts(self):
+        total = get_total([])
+        self.assertIsInstance(total, Decimal)
+        self.assertEqual(str(total), '0.00')
 
 
 class BuildPageTests(ShopTestCase):
@@ -403,6 +420,19 @@ class BuildPageTests(ShopTestCase):
         self.open('motherboard')
         self.assert_build('MB-0201')
         self.assertEqual(self.listed()['MB-0201'], (None, 'Sold out', []))
+
+    def test_r00_empty_places_are_on_the_page(self):
+        """The places for R-30, R-31 and R-32 (SHOP-80)."""
+        self.choose(*GOOD_BUILD)
+        folder = 'oscar/build/partials/'
+        self.assertTemplateUsed(self.page, folder + 'saved_builds.html')
+        self.assertTemplateUsed(self.page, folder + 'discount.html')
+        # Once for each chosen part, then once for each part in the open list.
+        parts = [
+            context['part'].sku for template, context
+            in zip(self.page.templates, self.page.context, strict=True)
+            if template.name == folder + 'last_item.html']
+        self.assertEqual(parts, [*GOOD_BUILD, *self.listed()])
 
     def test_r06_total_changes_with_every_part(self):
         self.assert_total('$0.00')
