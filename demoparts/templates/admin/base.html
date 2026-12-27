@@ -1,0 +1,7 @@
+{% extends "admin/base.html" %}
+
+{# The footer is the one block that every admin page has, including pop-ups. #}
+{% block footer %}
+    {{ block.super }}
+    {% include "oscar/partials/demo_notice.html" %}
+{% endblock %}

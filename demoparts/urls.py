@@ -4,6 +4,11 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 
+# Without these, Django shows its own bare error pages.
+handler403 = 'oscar.views.handler403'
+handler404 = 'oscar.views.handler404'
+handler500 = 'oscar.views.handler500'
+
 urlpatterns = [
     path('i18n/', include('django.conf.urls.i18n')),
 

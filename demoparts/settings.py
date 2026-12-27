@@ -33,6 +33,10 @@ ALLOWED_HOSTS = []
 # Application definition
 
 INSTALLED_APPS = [
+    # This project. It comes first, so that its templates win over those of the
+    # Django admin and of Oscar.
+    'demoparts',
+
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -42,9 +46,6 @@ INSTALLED_APPS = [
 
     'django.contrib.sites',
     'django.contrib.flatpages',
-
-    # This project (holds the import_parts command)
-    'demoparts',
 
     'oscar.config.Shop',
     'oscar.apps.analytics.apps.AnalyticsConfig',
