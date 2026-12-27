@@ -79,10 +79,10 @@ Each rule names its wish from the business requirements (B-1 to B-12).
 - CPU-0101 + MB-0202, "Proceed to checkout": **"You cannot check out yet: some parts do not fit."** and the R-01 text. No order is made. Replace MB-0202 with MB-0201: the checkout opens.
 - The checkout is open with the good build. Add MB-0202 in a second tab, then press "Place order" in the first: back to the cart, no order is made. The cart shows the R-12 text for 2 motherboards and the R-01 text for MB-0202. Test it as a guest and as a signed-in customer.
 
-**R-12 (B-10) One cart is one PC: one part of each of the six kinds.** Two of the same part count as two, also when one comes from an older cart that signing in brings back. The cart says it at once. The checkout takes the customer back to the cart with this text, never with the "You cannot check out yet" text of R-11. Every part is checked for fit, wherever it was added, and the cart shows those texts too: once for each different part, and power is not added up.
+**R-12 (B-10) One cart is one PC: one part of each of the six kinds.** Two of the same part count as two. Signing in brings back an older cart: the same part in the old and the new cart stays one part, a different part of the same kind gives two. The cart says it at once. The checkout takes the customer back to the cart with this text, never with the "You cannot check out yet" text of R-11. Every part is checked for fit, wherever it was added, and the cart shows those texts too: once for each different part, and power is not added up.
 *Checked:* cart, checkout. The build page has one place for each kind.
 - Two of MB-0201: **"One cart is one PC, and you have 2 motherboards. Please keep one and order the rest separately."** The same for **"2 processors"**, **"2 memory kits"**, **"2 graphics cards"**, **"2 cases"**, **"2 power supplies"**. "Proceed to checkout": back to the cart, the same text and no R-11 text, no order is made.
-- MB-0201 is in the older cart of a customer. Signed out, they add MB-0201 and sign in: the text for **"2 motherboards"**.
+- MB-0201 is in the older cart of a customer. Signed out, they add MB-0205 and sign in: the text for **"2 motherboards"**. The same with MB-0201 in place of MB-0205: the cart has one MB-0201, and there is no R-12 text.
 - CPU-0103 + MB-0201 + MB-0205: the text for 2 motherboards, and the R-01 text twice, once for each motherboard. CPU-0103 + two of MB-0201: the R-01 text once.
 
 **R-13 (B-11) Cash when the parcel arrives.** There is no other way to pay and no field for a card.
@@ -99,6 +99,7 @@ Each rule names its wish from the business requirements (B-1 to B-12).
 - We sell no such product today, so add a cable of a new kind "Cable" in a test copy. The good build and two of the cable: no warning, and it can be ordered.
 - CPU-0101 + MB-0202 + the cable: the R-01 text, and "Proceed to checkout" takes the customer back to the cart as in R-11.
 - In a test copy, change the name of the kind "Motherboard" to "Mainboard" on the staff pages. CPU-0101 + MB-0202: still the R-01 text, and no order is made.
+- After that change of name, run the import of the parts again: there is still one kind for motherboards, not a second one. CPU-0101 + MB-0202: still the R-01 text, and no order is made.
 
 ## All pages
 
@@ -116,7 +117,7 @@ The fit checks are a separate part of our shop, the **fit module**. The shop ask
 |---|---|---|
 | Build page | The chosen parts, and each part in the lists together with the parts in the other places | Shows the texts at once, and next to each part in the list the texts about that part (R-05, R-07) |
 | Cart | Everything in the cart | Shows all the texts and never blocks the cart (R-09, R-10) |
-| Checkout, at every step until the order is placed | Everything in the cart, asked again each time | Goes on, or takes the customer back to the cart (R-11, R-12) |
+| Checkout: the main steps ask, and "Place order" always asks. The two pages for changing and deleting an address do not ask; both lead back to a step that does | Everything in the cart, asked again each time | Goes on, or takes the customer back to the cart (R-11, R-12) |
 
 **What the module answers:** a list of problems. An empty list means that it found nothing wrong. Every problem says:
 - which rule it is, for example R-01;
