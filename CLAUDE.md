@@ -21,6 +21,9 @@ python manage.py check
 # Tests (Django's test runner is the only one installed)
 python manage.py test
 python manage.py test demoparts.tests.test_cart.CartFitTests.test_r09_old_notice_is_gone
+
+# A new worktree (claude --worktree <name>) has no .venv: make it there, then start Claude again
+python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt -r tools/requirements.txt
 ```
 
 No linter is configured.
