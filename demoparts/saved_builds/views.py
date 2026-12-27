@@ -1,4 +1,4 @@
-"""Saving a build, and the page "Saved builds" in the account (R-30)."""
+"""Saving a build, and the page "Saved builds" in the account (R-30, R-33)."""
 from urllib.parse import urlencode
 
 from django import forms
@@ -14,6 +14,7 @@ from oscar.core.loading import get_class
 from demoparts.build.parts import (
     PLACES, build_address, get_open_kind, get_parts, get_total)
 from demoparts.compat import PROCESSOR
+from demoparts.discount.full_set import get_full_set_price
 from demoparts.saved_builds.models import NAME_LENGTH, SavedBuild, get_name_key
 
 PageTitleMixin = get_class('customer.mixins', 'PageTitleMixin')
@@ -83,14 +84,17 @@ class SavedBuildsView(LoginRequiredMixin, PageTitleMixin, TemplateView):
 
     def get_context_data(self, **kwargs):
         parts = get_parts(self.request.strategy)
-        builds = [
-            {
+        builds = []
+        for build in self.request.user.saved_builds.prefetch_related('parts'):
+            # The parts that we still sell.
+            chosen = {
+                saved.kind: parts[saved.kind][saved.sku] for saved in build.parts.all()
+                if saved.sku in parts[saved.kind]}
+            builds.append({
                 'build': build,
-                'total': get_total(
-                    parts[saved.kind][saved.sku].price for saved in build.parts.all()
-                    if saved.sku in parts[saved.kind]),
-            }
-            for build in self.request.user.saved_builds.prefetch_related('parts')]
+                'total': get_total(part.price for part in chosen.values()),
+                'full_set_price': get_full_set_price(chosen),
+            })
         return super().get_context_data(builds=builds, **kwargs)
 
 
