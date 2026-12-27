@@ -45,3 +45,6 @@ We check both numbers before we open, on a list of builds whose right answers th
 - Selling drives and coolers
 - Card or online payment
 - A new look for the rest of the shop
+- Search by the kind of part or by its data, such as "motherboard" or "AM5": the menu has the categories
+- Parts of a cancelled order that go back to the stock
+- Real emails to customers
