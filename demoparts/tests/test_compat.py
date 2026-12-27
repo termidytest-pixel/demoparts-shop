@@ -34,6 +34,11 @@ GPU_0402 = Part(
 PSU_0601 = Part('power-supply', 'Corsair CX Series CX650', data={'power_w': 650})
 CASE_0501 = Part('case', 'ASUS Prime AP201 MicroATX Case', data={'max_gpu_length_mm': 338})
 CASE_0502 = Part('case', 'NZXT H3 Flow', data={'max_gpu_length_mm': 377})
+CASE_0503 = Part('case', 'NZXT H5 Flow', data={'max_gpu_length_mm': 410})
+
+
+def rules(parts):
+    return [problem.rule for problem in check_build(parts)]
 
 
 class ProcessorFitsMotherboardTests(SimpleTestCase):
@@ -54,9 +59,9 @@ class ProcessorFitsMotherboardTests(SimpleTestCase):
         for data in ({}, {'socket': None}):
             with self.subTest(data=data):
                 unknown = Part('motherboard', 'Unknown board', data=data)
-                self.assertEqual(check_build([CPU_0101, unknown]), [])
+                self.assertEqual(rules([CPU_0101, unknown]), ['R-05'])
                 # The other motherboard is still checked.
-                self.assertEqual(len(check_build([CPU_0101, unknown, MB_0202])), 1)
+                self.assertEqual(rules([CPU_0101, unknown, MB_0202]), ['R-01', 'R-05'])
 
 
 class MemoryFitsMotherboardTests(SimpleTestCase):
@@ -78,11 +83,12 @@ class MemoryFitsMotherboardTests(SimpleTestCase):
             with self.subTest(data=data):
                 unknown_board = Part('motherboard', 'Unknown board', data=data)
                 unknown_memory = Part('memory', 'Unknown memory', data=data)
-                self.assertEqual(check_build([RAM_0302, unknown_board]), [])
-                self.assertEqual(check_build([unknown_memory, MB_0201]), [])
+                self.assertEqual(rules([RAM_0302, unknown_board]), ['R-05'])
+                self.assertEqual(rules([unknown_memory, MB_0201]), ['R-05'])
                 # The other parts are still checked.
                 self.assertEqual(
-                    len(check_build([RAM_0302, unknown_memory, unknown_board, MB_0201])), 1)
+                    rules([RAM_0302, unknown_memory, unknown_board, MB_0201]),
+                    ['R-02', 'R-05', 'R-05'])
 
 
 class GraphicsCardFitsCaseTests(SimpleTestCase):
@@ -112,11 +118,12 @@ class GraphicsCardFitsCaseTests(SimpleTestCase):
             with self.subTest(data=data):
                 unknown_card = Part('graphics-card', 'Unknown card', data=data)
                 unknown_case = Part('case', 'Unknown case', data=data)
-                self.assertEqual(check_build([GPU_0401, unknown_case]), [])
-                self.assertEqual(check_build([unknown_card, CASE_0501]), [])
+                self.assertEqual(rules([GPU_0401, unknown_case]), ['R-05'])
+                self.assertEqual(rules([unknown_card, CASE_0501]), ['R-05'])
                 # The other parts are still checked.
                 self.assertEqual(
-                    len(check_build([GPU_0401, unknown_card, unknown_case, CASE_0501])), 1)
+                    rules([GPU_0401, unknown_card, unknown_case, CASE_0501]),
+                    ['R-03', 'R-05', 'R-05'])
 
 
 class PowerSupplyIsStrongEnoughTests(SimpleTestCase):
@@ -155,9 +162,9 @@ class PowerSupplyIsStrongEnoughTests(SimpleTestCase):
                 with self.subTest(kind=part.kind, data=data):
                     unknown = Part(part.kind, 'Unknown part', data=data)
                     others = [other for other in weak if other != part]
-                    self.assertEqual(check_build([unknown, *others]), [])
+                    self.assertEqual(rules([unknown, *others]), ['R-05'])
                     # The other parts are still checked.
-                    self.assertEqual(len(check_build([unknown, *weak])), 1)
+                    self.assertEqual(rules([unknown, *weak]), ['R-04', 'R-05'])
 
     def test_r04_power_of_two_graphics_cards_is_not_added_up(self):
         # 170 + 190 W is fine. With both cards added up it would not be.
@@ -166,6 +173,80 @@ class PowerSupplyIsStrongEnoughTests(SimpleTestCase):
         # Only the card that needs too much is named.
         [problem] = check_build([CPU_0102, GPU_0402, GPU_0401, PSU_0601])
         self.assertEqual(problem.parts, (CPU_0102, GPU_0401, PSU_0601))
+
+
+class MissingDataTests(SimpleTestCase):
+    def test_r05_missing_case_limit(self):
+        unknown = replace(CASE_0503, data={})
+        [problem] = check_build([GPU_0401, unknown])
+        self.assertEqual(problem.rule, 'R-05')
+        self.assertEqual(
+            problem.text,
+            'We cannot check this: we do not know the maximum graphics card length '
+            'of NZXT H5 Flow.')
+        self.assertEqual(problem.parts, (unknown,))
+        self.assertFalse(problem.stops_order)
+
+    def test_r05_names_every_value(self):
+        good_build = [CPU_0101, MB_0201, RAM_0301, GPU_0402, CASE_0502, PSU_0601]
+        self.assertEqual(check_build(good_build), [])
+        for part, code, words in (
+                (CPU_0101, 'socket', 'socket'),
+                (CPU_0101, 'power_w', 'power draw'),
+                (MB_0201, 'socket', 'socket'),
+                (MB_0201, 'memory_type', 'memory type'),
+                (RAM_0301, 'memory_type', 'memory type'),
+                (GPU_0402, 'length_mm', 'length'),
+                (GPU_0402, 'power_w', 'power draw'),
+                (CASE_0502, 'max_gpu_length_mm', 'maximum graphics card length'),
+                (PSU_0601, 'power_w', 'power output')):
+            absent = {key: value for key, value in part.data.items() if key != code}
+            for data in (absent, {**part.data, code: None}):
+                with self.subTest(kind=part.kind, data=data):
+                    unknown = replace(part, data=data)
+                    [problem] = check_build(
+                        [unknown if other == part else other for other in good_build])
+                    self.assertEqual(
+                        problem.text,
+                        f'We cannot check this: we do not know the {words} of {part.name}.')
+                    self.assertEqual(problem.parts, (unknown,))
+                    self.assertFalse(problem.stops_order)
+
+    def test_r05_says_nothing_until_all_parts_are_there(self):
+        # Nothing is known about any of these parts.
+        processor, board, memory, card, case, supply = (
+            Part(kind, f'Unknown {kind}') for kind in (
+                'processor', 'motherboard', 'memory', 'graphics-card', 'case',
+                'power-supply'))
+        for parts in (
+                [processor], [board], [memory], [card], [case], [supply],
+                [processor, memory], [processor, card], [processor, supply],
+                [card, supply], [board, case]):
+            with self.subTest(kinds=[part.kind for part in parts]):
+                self.assertEqual(check_build(parts), [])
+        self.assertEqual(rules([processor, board]), ['R-05'] * 2)
+        self.assertEqual(rules([processor, card, supply]), ['R-05'] * 3)
+
+    def test_r05_each_missing_value_is_named_once(self):
+        unknown = replace(CPU_0103, data={'power_w': 65})
+        [problem] = check_build([unknown, MB_0201, MB_0202])
+        self.assertEqual(problem.parts, (unknown,))
+        # Two missing values of one part are two texts.
+        nothing_known = replace(MB_0201, data={})
+        texts = [
+            problem.text
+            for problem in check_build([CPU_0101, nothing_known, RAM_0301])]
+        self.assertEqual(texts, [
+            'We cannot check this: we do not know the socket of ASUS PRIME B760M-A AX.',
+            'We cannot check this: we do not know the memory type of ASUS PRIME '
+            'B760M-A AX.'])
+
+    def test_r05_other_checks_still_run(self):
+        unknown = replace(CASE_0503, data={})
+        problems = check_build([GPU_0401, unknown, CPU_0101, MB_0202])
+        self.assertEqual(
+            [(problem.rule, problem.stops_order) for problem in problems],
+            [('R-01', True), ('R-05', False)])
 
 
 class SeveralProblemsTests(SimpleTestCase):

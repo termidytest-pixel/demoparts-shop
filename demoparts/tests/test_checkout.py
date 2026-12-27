@@ -1,8 +1,8 @@
 from django.urls import reverse
 
 from demoparts.tests.base import (
-    GOOD_BUILD, Order, R01_START, R01_TEXT, R02_TEXT, R03_TEXT, R04_TEXT, R11_TEXT,
-    ShopTestCase)
+    GOOD_BUILD, Order, R01_START, R01_TEXT, R02_TEXT, R03_TEXT, R04_TEXT, R05_TEXT,
+    R11_TEXT, ShopTestCase)
 
 # Everything fits. With GPU-0401 added, only R-04 fails.
 AMD_BUILD = ('CPU-0102', 'MB-0202', 'RAM-0301', 'GPU-0402', 'CASE-0502', 'PSU-0601')
@@ -15,22 +15,22 @@ class CheckoutFitTests(ShopTestCase):
         self.assertContains(response, fit_text, count=1)
         self.assertEqual(Order.objects.count(), 0)
 
-    def assert_good_build_ordered(self, response):
+    def assert_ordered(self, response, skus):
         self.assertRedirects(response, reverse('checkout:thank-you'))
         order = Order.objects.get()
         self.assertCountEqual(
-            order.lines.values_list('partner_sku', flat=True), GOOD_BUILD)
+            order.lines.values_list('partner_sku', flat=True), skus)
 
     def test_r01_r02_r03_r04_good_build_can_be_ordered_as_guest(self):
         self.add(*GOOD_BUILD)
         self.open_checkout(guest=True)
-        self.assert_good_build_ordered(self.place_order())
+        self.assert_ordered(self.place_order(), GOOD_BUILD)
 
     def test_r01_r02_r03_r04_good_build_can_be_ordered_signed_in(self):
         self.sign_in()
         self.add(*GOOD_BUILD)
         self.open_checkout(guest=False)
-        self.assert_good_build_ordered(self.place_order())
+        self.assert_ordered(self.place_order(), GOOD_BUILD)
 
     def test_r11_proceed_to_checkout_goes_back_to_cart(self):
         self.add('CPU-0101', 'MB-0202')
@@ -121,3 +121,37 @@ class CheckoutFitTests(ShopTestCase):
         self.open_checkout(guest=False)
         self.add('GPU-0401')
         self.assert_back_in_cart(self.place_order(), R04_TEXT)
+
+    def test_r05_order_goes_through_as_guest(self):
+        self.clear_value('CASE-0503', 'max_gpu_length_mm')
+        self.add('GPU-0401', 'CASE-0503')
+        self.assertContains(self.cart(), R05_TEXT, count=1)
+        self.open_checkout(guest=True)
+        self.assert_ordered(self.place_order(), ['GPU-0401', 'CASE-0503'])
+
+    def test_r05_order_goes_through_signed_in(self):
+        self.sign_in()
+        self.clear_value('CASE-0503', 'max_gpu_length_mm')
+        self.add('GPU-0401', 'CASE-0503')
+        self.assertContains(self.cart(), R05_TEXT, count=1)
+        self.open_checkout(guest=False)
+        self.assert_ordered(self.place_order(), ['GPU-0401', 'CASE-0503'])
+
+    def test_r05_does_not_hide_a_problem_that_stops_the_order_as_guest(self):
+        self.clear_value('CASE-0503', 'max_gpu_length_mm')
+        self.add('GPU-0401', 'CASE-0503')
+        self.open_checkout(guest=True)
+        self.add('CPU-0101', 'MB-0202')
+        response = self.place_order()
+        self.assert_back_in_cart(response, R01_TEXT)
+        self.assertContains(response, R05_TEXT, count=1)
+
+    def test_r05_does_not_hide_a_problem_that_stops_the_order_signed_in(self):
+        self.sign_in()
+        self.clear_value('CASE-0503', 'max_gpu_length_mm')
+        self.add('GPU-0401', 'CASE-0503')
+        self.open_checkout(guest=False)
+        self.add('CPU-0101', 'MB-0202')
+        response = self.place_order()
+        self.assert_back_in_cart(response, R01_TEXT)
+        self.assertContains(response, R05_TEXT, count=1)

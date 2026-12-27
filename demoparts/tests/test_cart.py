@@ -1,10 +1,10 @@
 from demoparts.tests.base import (
     GOOD_BUILD, Product, R01_START, R01_TEXT, R02_START, R02_TEXT, R03_START, R03_TEXT,
-    R04_START, R04_TEXT, ShopTestCase)
+    R04_START, R04_TEXT, R05_START, R05_TEXT, ShopTestCase)
 
 
 class CartFitTests(ShopTestCase):
-    def test_r01_r02_r03_r04_good_build_has_no_warning_in_cart(self):
+    def test_r01_to_r05_good_build_has_no_warning_in_cart(self):
         self.add(*GOOD_BUILD)
         self.assertCountEqual(self.cart_skus(), GOOD_BUILD)
         response = self.cart()
@@ -13,6 +13,7 @@ class CartFitTests(ShopTestCase):
         self.assertNotContains(response, R02_START)
         self.assertNotContains(response, R03_START)
         self.assertNotContains(response, R04_START)
+        self.assertNotContains(response, R05_START)
 
     def test_r01_cart_shows_processor_does_not_fit(self):
         self.add('CPU-0101', 'MB-0202')
@@ -63,6 +64,23 @@ class CartFitTests(ShopTestCase):
         product = Product.objects.get(upc=sku)
         product.attr.power_w = watts
         product.save()
+
+    def test_r05_cart_shows_what_we_cannot_check(self):
+        self.clear_value('CASE-0503', 'max_gpu_length_mm')
+        self.add('GPU-0401', 'CASE-0503')
+        response = self.cart()
+        self.assertContains(
+            response, f'<p class="alert alert-warning">{R05_TEXT}</p>', count=1, html=True)
+        # Red would look as if the order is stopped.
+        self.assertNotContains(response, 'alert-danger')
+
+    def test_r05_other_problems_still_show_in_cart(self):
+        self.clear_value('CASE-0503', 'max_gpu_length_mm')
+        self.add('GPU-0401', 'CASE-0503', 'CPU-0101', 'MB-0202')
+        response = self.cart()
+        self.assertContains(response, R05_TEXT, count=1)
+        self.assertContains(
+            response, f'<p class="alert alert-danger">{R01_TEXT}</p>', count=1, html=True)
 
     def test_r09_processor_and_memory_texts_show_together(self):
         self.add('CPU-0103', 'MB-0203', 'RAM-0301')

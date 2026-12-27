@@ -15,6 +15,23 @@ GRAPHICS_CARD = 'graphics-card'
 CASE = 'case'
 POWER_SUPPLY = 'power-supply'
 
+# What each check compares: (kind, value, the customer's words for the value).
+COMPARED_VALUES = (
+    # R-01
+    ((PROCESSOR, 'socket', 'socket'),
+     (MOTHERBOARD, 'socket', 'socket')),
+    # R-02
+    ((MEMORY, 'memory_type', 'memory type'),
+     (MOTHERBOARD, 'memory_type', 'memory type')),
+    # R-03
+    ((GRAPHICS_CARD, 'length_mm', 'length'),
+     (CASE, 'max_gpu_length_mm', 'maximum graphics card length')),
+    # R-04
+    ((PROCESSOR, 'power_w', 'power draw'),
+     (GRAPHICS_CARD, 'power_w', 'power draw'),
+     (POWER_SUPPLY, 'power_w', 'power output')),
+)
+
 
 @dataclass(frozen=True)
 class Part:
@@ -42,6 +59,7 @@ def check_build(parts):
         *check_memory_fits_motherboard(parts),
         *check_graphics_card_fits_case(parts),
         *check_power_supply_is_strong_enough(parts),
+        *check_missing_data(parts),
     ]
 
 
@@ -137,6 +155,31 @@ def check_power_supply_is_strong_enough(parts):
                         f'{supply.name} gives {gives} W.'),
                     parts=(processor, card, supply),
                     stops_order=True,
+                ))
+    return problems
+
+
+def check_missing_data(parts):
+    """R-05: name each value that a check needs and we do not know.
+
+    A check says nothing until all the parts it compares are there. The order
+    is not stopped.
+    """
+    problems = []
+    for compared in COMPARED_VALUES:
+        if not all(of_kind(parts, kind) for kind, _, _ in compared):
+            continue
+        for kind, code, words in compared:
+            for part in of_kind(parts, kind):
+                if part.data.get(code) not in (None, ''):
+                    continue
+                problems.append(Problem(
+                    rule='R-05',
+                    text=(
+                        'We cannot check this: we do not know the '
+                        f'{words} of {part.name}.'),
+                    parts=(part,),
+                    stops_order=False,
                 ))
     return problems
 
