@@ -38,6 +38,14 @@ R05_TEXT = (
     'NZXT H5 Flow.')
 R05_START = 'We cannot check this'
 R11_TEXT = 'You cannot check out yet: some parts do not fit.'
+R12_START = 'One cart is one PC'
+
+
+def r12_text(count_and_kind):
+    """The R-12 text, for example for '2 motherboards'."""
+    return (
+        f'One cart is one PC, and you have {count_and_kind}. Please keep one and '
+        'order the rest separately.')
 
 
 class ShopTestCase(TestCase):
@@ -73,6 +81,14 @@ class ShopTestCase(TestCase):
         self.client.force_login(
             user, backend='oscar.apps.customer.auth_backends.EmailBackend')
 
+    def sign_in_with_form(self):
+        """Sign the customer of sign_in() in again, on the sign-in page."""
+        response = self.client.post(reverse('customer:login'), {
+            'login-username': 'customer@example.com',
+            'login-password': 'a-long-password',
+            'login_submit': 'Log In'})
+        self.assertEqual(response.status_code, 302)
+
     def clear_value(self, sku, code):
         """Make a value of a part unknown."""
         product = Product.objects.get(upc=sku)
@@ -92,6 +108,19 @@ class ShopTestCase(TestCase):
 
     def remove(self, sku, **headers):
         """Press "Remove" next to a part in the cart."""
+        response = self.change_line(sku, 'DELETE', 'on', **headers)
+        self.assertNotIn(sku, self.cart_skus())
+        return response
+
+    def set_quantity(self, sku, quantity):
+        """Change the quantity of a part in the cart."""
+        self.change_line(sku, 'quantity', quantity)
+        [line] = [
+            form.instance for form in self.cart().context['formset'].forms
+            if form.instance.product.upc == sku]
+        self.assertEqual(line.quantity, quantity)
+
+    def change_line(self, sku, field, value, **headers):
         formset = self.cart().context['formset']
         data = {
             f'{formset.prefix}-TOTAL_FORMS': len(formset.forms),
@@ -101,10 +130,8 @@ class ShopTestCase(TestCase):
             data[f'{form.prefix}-id'] = form.instance.pk
             data[f'{form.prefix}-quantity'] = form.instance.quantity
             if form.instance.product.upc == sku:
-                data[f'{form.prefix}-DELETE'] = 'on'
-        response = self.client.post(reverse('basket:summary'), data, **headers)
-        self.assertNotIn(sku, self.cart_skus())
-        return response
+                data[f'{form.prefix}-{field}'] = value
+        return self.client.post(reverse('basket:summary'), data, **headers)
 
     def cart(self):
         return self.client.get(reverse('basket:summary'))

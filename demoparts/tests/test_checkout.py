@@ -2,7 +2,7 @@ from django.urls import reverse
 
 from demoparts.tests.base import (
     GOOD_BUILD, Order, R01_START, R01_TEXT, R02_TEXT, R03_TEXT, R04_TEXT, R05_TEXT,
-    R11_TEXT, ShopTestCase)
+    R11_TEXT, ShopTestCase, r12_text)
 
 # Everything fits. With GPU-0401 added, only R-04 fails.
 AMD_BUILD = ('CPU-0102', 'MB-0202', 'RAM-0301', 'GPU-0402', 'CASE-0502', 'PSU-0601')
@@ -13,6 +13,14 @@ class CheckoutFitTests(ShopTestCase):
         self.assertRedirects(response, reverse('basket:summary'))
         self.assertContains(response, R11_TEXT, count=1)
         self.assertContains(response, fit_text, count=1)
+        self.assertEqual(Order.objects.count(), 0)
+
+    def assert_back_in_cart_r12(self, response, *texts):
+        """Back in the cart because of R-12: never with the text of R-11."""
+        self.assertRedirects(response, reverse('basket:summary'))
+        self.assertNotContains(response, R11_TEXT)
+        for text in texts:
+            self.assertContains(response, text, count=1)
         self.assertEqual(Order.objects.count(), 0)
 
     def assert_ordered(self, response, skus):
@@ -49,38 +57,40 @@ class CheckoutFitTests(ShopTestCase):
         self.assertTemplateUsed(response, 'oscar/checkout/gateway.html')
         self.assertEqual(Order.objects.count(), 0)
 
-    # The ticket for R-12 adds the text for 2 motherboards to these two.
     def test_r11_place_order_after_second_tab_as_guest(self):
         self.add(*GOOD_BUILD)
         self.open_checkout(guest=True)
         self.add('MB-0202')
-        self.assert_back_in_cart(self.place_order(), R01_TEXT)
+        self.assert_back_in_cart_r12(
+            self.place_order(), r12_text('2 motherboards'), R01_TEXT)
 
     def test_r11_place_order_after_second_tab_signed_in(self):
         self.sign_in()
         self.add(*GOOD_BUILD)
         self.open_checkout(guest=False)
         self.add('MB-0202')
-        self.assert_back_in_cart(self.place_order(), R01_TEXT)
+        self.assert_back_in_cart_r12(
+            self.place_order(), r12_text('2 motherboards'), R01_TEXT)
 
     def test_r02_proceed_to_checkout_goes_back_to_cart(self):
         self.add('RAM-0302', 'MB-0201')
         self.assert_back_in_cart(
             self.client.get(reverse('checkout:index'), follow=True), R02_TEXT)
 
-    # The ticket for R-12 adds the text for 2 memory kits to these two.
     def test_r02_place_order_after_second_tab_as_guest(self):
         self.add(*GOOD_BUILD)
         self.open_checkout(guest=True)
         self.add('RAM-0302')
-        self.assert_back_in_cart(self.place_order(), R02_TEXT)
+        self.assert_back_in_cart_r12(
+            self.place_order(), r12_text('2 memory kits'), R02_TEXT)
 
     def test_r02_place_order_after_second_tab_signed_in(self):
         self.sign_in()
         self.add(*GOOD_BUILD)
         self.open_checkout(guest=False)
         self.add('RAM-0302')
-        self.assert_back_in_cart(self.place_order(), R02_TEXT)
+        self.assert_back_in_cart_r12(
+            self.place_order(), r12_text('2 memory kits'), R02_TEXT)
 
     def test_r03_proceed_to_checkout_goes_back_to_cart(self):
         self.add('GPU-0401', 'CASE-0501')
@@ -88,39 +98,41 @@ class CheckoutFitTests(ShopTestCase):
             self.client.get(reverse('checkout:index'), follow=True), R03_TEXT)
 
     # GPU-0401 fits the case of the good build, so the second tab also adds a
-    # smaller case. The ticket for R-12 adds the texts for 2 graphics cards and
-    # 2 cases to these two.
+    # smaller case.
     def test_r03_place_order_after_second_tab_as_guest(self):
         self.add(*GOOD_BUILD)
         self.open_checkout(guest=True)
         self.add('GPU-0401', 'CASE-0501')
-        self.assert_back_in_cart(self.place_order(), R03_TEXT)
+        self.assert_back_in_cart_r12(
+            self.place_order(), r12_text('2 graphics cards'), r12_text('2 cases'), R03_TEXT)
 
     def test_r03_place_order_after_second_tab_signed_in(self):
         self.sign_in()
         self.add(*GOOD_BUILD)
         self.open_checkout(guest=False)
         self.add('GPU-0401', 'CASE-0501')
-        self.assert_back_in_cart(self.place_order(), R03_TEXT)
+        self.assert_back_in_cart_r12(
+            self.place_order(), r12_text('2 graphics cards'), r12_text('2 cases'), R03_TEXT)
 
     def test_r04_proceed_to_checkout_goes_back_to_cart(self):
         self.add('CPU-0102', 'GPU-0401', 'PSU-0601')
         self.assert_back_in_cart(
             self.client.get(reverse('checkout:index'), follow=True), R04_TEXT)
 
-    # The ticket for R-12 adds the text for 2 graphics cards to these two.
     def test_r04_place_order_after_second_tab_as_guest(self):
         self.add(*AMD_BUILD)
         self.open_checkout(guest=True)
         self.add('GPU-0401')
-        self.assert_back_in_cart(self.place_order(), R04_TEXT)
+        self.assert_back_in_cart_r12(
+            self.place_order(), r12_text('2 graphics cards'), R04_TEXT)
 
     def test_r04_place_order_after_second_tab_signed_in(self):
         self.sign_in()
         self.add(*AMD_BUILD)
         self.open_checkout(guest=False)
         self.add('GPU-0401')
-        self.assert_back_in_cart(self.place_order(), R04_TEXT)
+        self.assert_back_in_cart_r12(
+            self.place_order(), r12_text('2 graphics cards'), R04_TEXT)
 
     def test_r05_order_goes_through_as_guest(self):
         self.clear_value('CASE-0503', 'max_gpu_length_mm')
@@ -155,3 +167,29 @@ class CheckoutFitTests(ShopTestCase):
         response = self.place_order()
         self.assert_back_in_cart(response, R01_TEXT)
         self.assertContains(response, R05_TEXT, count=1)
+
+    def test_r12_proceed_to_checkout_goes_back_to_cart_as_guest(self):
+        self.add('MB-0201', 'MB-0201')
+        self.assert_back_in_cart_r12(
+            self.client.get(reverse('checkout:index'), follow=True),
+            r12_text('2 motherboards'))
+
+    def test_r12_proceed_to_checkout_goes_back_to_cart_signed_in(self):
+        self.sign_in()
+        self.add('MB-0201', 'MB-0201')
+        self.assert_back_in_cart_r12(
+            self.client.get(reverse('checkout:index'), follow=True),
+            r12_text('2 motherboards'))
+
+    def test_r12_place_order_after_second_tab_as_guest(self):
+        self.add(*GOOD_BUILD)
+        self.open_checkout(guest=True)
+        self.add('MB-0201')
+        self.assert_back_in_cart_r12(self.place_order(), r12_text('2 motherboards'))
+
+    def test_r12_place_order_after_second_tab_signed_in(self):
+        self.sign_in()
+        self.add(*GOOD_BUILD)
+        self.open_checkout(guest=False)
+        self.add('MB-0201')
+        self.assert_back_in_cart_r12(self.place_order(), r12_text('2 motherboards'))

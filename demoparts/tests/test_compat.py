@@ -61,7 +61,8 @@ class ProcessorFitsMotherboardTests(SimpleTestCase):
                 unknown = Part('motherboard', 'Unknown board', data=data)
                 self.assertEqual(rules([CPU_0101, unknown]), ['R-05'])
                 # The other motherboard is still checked.
-                self.assertEqual(rules([CPU_0101, unknown, MB_0202]), ['R-01', 'R-05'])
+                self.assertEqual(rules([CPU_0101, unknown, MB_0202]),
+                    ['R-12', 'R-01', 'R-05'])
 
 
 class MemoryFitsMotherboardTests(SimpleTestCase):
@@ -88,7 +89,7 @@ class MemoryFitsMotherboardTests(SimpleTestCase):
                 # The other parts are still checked.
                 self.assertEqual(
                     rules([RAM_0302, unknown_memory, unknown_board, MB_0201]),
-                    ['R-02', 'R-05', 'R-05'])
+                    ['R-12', 'R-12', 'R-02', 'R-05', 'R-05'])
 
 
 class GraphicsCardFitsCaseTests(SimpleTestCase):
@@ -123,7 +124,7 @@ class GraphicsCardFitsCaseTests(SimpleTestCase):
                 # The other parts are still checked.
                 self.assertEqual(
                     rules([GPU_0401, unknown_card, unknown_case, CASE_0501]),
-                    ['R-03', 'R-05', 'R-05'])
+                    ['R-12', 'R-12', 'R-03', 'R-05', 'R-05'])
 
 
 class PowerSupplyIsStrongEnoughTests(SimpleTestCase):
@@ -164,14 +165,17 @@ class PowerSupplyIsStrongEnoughTests(SimpleTestCase):
                     others = [other for other in weak if other != part]
                     self.assertEqual(rules([unknown, *others]), ['R-05'])
                     # The other parts are still checked.
-                    self.assertEqual(rules([unknown, *weak]), ['R-04', 'R-05'])
+                    self.assertEqual(
+                        rules([unknown, *weak]), ['R-12', 'R-04', 'R-05'])
 
     def test_r04_power_of_two_graphics_cards_is_not_added_up(self):
         # 170 + 190 W is fine. With both cards added up it would not be.
         second = replace(GPU_0402, name='Second card')
-        self.assertEqual(check_build([CPU_0102, GPU_0402, second, PSU_0601]), [])
+        self.assertEqual(rules([CPU_0102, GPU_0402, second, PSU_0601]), ['R-12'])
         # Only the card that needs too much is named.
-        [problem] = check_build([CPU_0102, GPU_0402, GPU_0401, PSU_0601])
+        [two_cards, problem] = check_build([CPU_0102, GPU_0402, GPU_0401, PSU_0601])
+        self.assertEqual(two_cards.rule, 'R-12')
+        self.assertEqual(problem.rule, 'R-04')
         self.assertEqual(problem.parts, (CPU_0102, GPU_0401, PSU_0601))
 
 
@@ -229,7 +233,9 @@ class MissingDataTests(SimpleTestCase):
 
     def test_r05_each_missing_value_is_named_once(self):
         unknown = replace(CPU_0103, data={'power_w': 65})
-        [problem] = check_build([unknown, MB_0201, MB_0202])
+        [two_boards, problem] = check_build([unknown, MB_0201, MB_0202])
+        self.assertEqual(two_boards.rule, 'R-12')
+        self.assertEqual(problem.rule, 'R-05')
         self.assertEqual(problem.parts, (unknown,))
         # Two missing values of one part are two texts.
         nothing_known = replace(MB_0201, data={})
@@ -247,6 +253,48 @@ class MissingDataTests(SimpleTestCase):
         self.assertEqual(
             [(problem.rule, problem.stops_order) for problem in problems],
             [('R-01', True), ('R-05', False)])
+
+
+class OneOfEachKindTests(SimpleTestCase):
+    def test_r12_two_of_the_same_part(self):
+        for part, words in (
+                (CPU_0101, '2 processors'),
+                (MB_0201, '2 motherboards'),
+                (RAM_0301, '2 memory kits'),
+                (GPU_0402, '2 graphics cards'),
+                (CASE_0502, '2 cases'),
+                (PSU_0601, '2 power supplies')):
+            with self.subTest(kind=part.kind):
+                two = replace(part, quantity=2)
+                [problem] = check_build([two])
+                self.assertEqual(problem.rule, 'R-12')
+                self.assertEqual(
+                    problem.text,
+                    f'One cart is one PC, and you have {words}. Please keep one and '
+                    'order the rest separately.')
+                self.assertEqual(problem.parts, (two,))
+                self.assertTrue(problem.stops_order)
+
+    def test_r12_two_different_parts_of_a_kind(self):
+        [problem] = check_build([MB_0201, MB_0202])
+        self.assertEqual(problem.rule, 'R-12')
+        self.assertIn('you have 2 motherboards.', problem.text)
+        self.assertEqual(problem.parts, (MB_0201, MB_0202))
+
+    def test_r12_quantities_are_added_up(self):
+        [problem] = check_build([replace(MB_0201, quantity=2), MB_0202])
+        self.assertIn('you have 3 motherboards.', problem.text)
+
+    def test_r12_every_motherboard_is_checked_for_fit(self):
+        other_board = replace(MB_0201, name='ASUS TUF GAMING B760-PLUS WIFI')
+        problems = check_build([CPU_0103, MB_0201, other_board])
+        self.assertEqual(
+            [(problem.rule, problem.parts) for problem in problems],
+            [('R-12', (MB_0201, other_board)),
+             ('R-01', (CPU_0103, MB_0201)),
+             ('R-01', (CPU_0103, other_board))])
+        self.assertEqual(
+            rules([CPU_0103, replace(MB_0201, quantity=2)]), ['R-12', 'R-01'])
 
 
 class SeveralProblemsTests(SimpleTestCase):

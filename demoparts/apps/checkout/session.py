@@ -8,13 +8,20 @@ from demoparts.apps.basket.fit import check_basket
 
 class CheckoutSessionMixin(CoreCheckoutSessionMixin):
     def check_basket_is_valid(self, request):
-        """Also refuse a cart with parts that do not fit (R-11).
+        """Also refuse a cart with parts that do not fit (R-11) or with more
+        than one part of a kind (R-12).
 
         The main checkout steps and "Place order" all list this method in their
-        pre_conditions. The cart page itself says which parts do not fit.
+        pre_conditions. The cart page itself says what is wrong.
         """
         super().check_basket_is_valid(request)
-        if any(problem.stops_order for problem in check_basket(request.basket)):
+        rules = {
+            problem.rule for problem in check_basket(request.basket)
+            if problem.stops_order}
+        if "R-12" in rules:
+            # Never together with the text of R-11, even if parts do not fit too.
+            raise FailedPreCondition(url=reverse("basket:summary"))
+        if rules:
             raise FailedPreCondition(
                 url=reverse("basket:summary"),
                 message=_("You cannot check out yet: some parts do not fit."),

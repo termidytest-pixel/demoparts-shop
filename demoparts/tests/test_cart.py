@@ -1,10 +1,10 @@
 from demoparts.tests.base import (
     GOOD_BUILD, Product, R01_START, R01_TEXT, R02_START, R02_TEXT, R03_START, R03_TEXT,
-    R04_START, R04_TEXT, R05_START, R05_TEXT, ShopTestCase)
+    R04_START, R04_TEXT, R05_START, R05_TEXT, R12_START, ShopTestCase, r12_text)
 
 
 class CartFitTests(ShopTestCase):
-    def test_r01_to_r05_good_build_has_no_warning_in_cart(self):
+    def test_r01_to_r05_r12_good_build_has_no_warning_in_cart(self):
         self.add(*GOOD_BUILD)
         self.assertCountEqual(self.cart_skus(), GOOD_BUILD)
         response = self.cart()
@@ -14,6 +14,7 @@ class CartFitTests(ShopTestCase):
         self.assertNotContains(response, R03_START)
         self.assertNotContains(response, R04_START)
         self.assertNotContains(response, R05_START)
+        self.assertNotContains(response, R12_START)
 
     def test_r01_cart_shows_processor_does_not_fit(self):
         self.add('CPU-0101', 'MB-0202')
@@ -120,3 +121,59 @@ class CartFitTests(ShopTestCase):
         self.add('CPU-0101')
         self.assertCountEqual(self.cart_skus(), ['MB-0202', 'CPU-0101'])
         self.assertContains(self.cart(), R01_TEXT, count=1)
+
+    def test_r12_cart_shows_two_of_the_same_part(self):
+        for sku, words in (
+                ('CPU-0101', '2 processors'),
+                ('MB-0201', '2 motherboards'),
+                ('RAM-0301', '2 memory kits'),
+                ('GPU-0402', '2 graphics cards'),
+                ('CASE-0502', '2 cases'),
+                ('PSU-0601', '2 power supplies')):
+            with self.subTest(sku=sku):
+                self.add(sku, sku)
+                response = self.cart()
+                self.assertContains(response, r12_text(words), count=1)
+                self.assertEqual(len(response.context['fit_problems']), 1)
+                self.set_quantity(sku, 1)
+                self.assertNotContains(self.cart(), R12_START)
+                self.remove(sku)
+
+    def test_r12_every_motherboard_is_checked_for_fit(self):
+        self.add('CPU-0103', 'MB-0201', 'MB-0205')
+        response = self.cart()
+        self.assertContains(response, r12_text('2 motherboards'), count=1)
+        self.assertContains(response, R01_START, count=2)
+        for name in ('ASUS PRIME B760M-A AX', 'ASUS TUF GAMING B760-PLUS WIFI'):
+            self.assertContains(
+                response,
+                'The processor does not fit the motherboard: AMD Ryzen 5 7600 needs '
+                f'socket AM5, {name} has socket LGA1700.', count=1)
+        self.remove('MB-0205')
+        self.add('MB-0201')
+        response = self.cart()
+        self.assertContains(response, r12_text('2 motherboards'), count=1)
+        self.assertContains(response, R01_START, count=1)
+
+    def test_r12_older_cart_with_a_different_motherboard(self):
+        self.sign_in()
+        self.add('MB-0201')
+        self.client.logout()
+        self.assertEqual(self.cart_skus(), [])
+        self.add('MB-0205')
+        self.sign_in_with_form()
+        self.assertContains(self.cart(), r12_text('2 motherboards'), count=1)
+        self.assertCountEqual(self.cart_skus(), ['MB-0201', 'MB-0205'])
+
+    def test_r12_older_cart_with_the_same_motherboard(self):
+        self.sign_in()
+        self.add('MB-0201')
+        self.client.logout()
+        self.assertEqual(self.cart_skus(), [])
+        self.add('MB-0201')
+        self.sign_in_with_form()
+        response = self.cart()
+        self.assertNotContains(response, R12_START)
+        [form] = response.context['formset'].forms
+        self.assertEqual(form.instance.product.upc, 'MB-0201')
+        self.assertEqual(form.instance.quantity, 1)
