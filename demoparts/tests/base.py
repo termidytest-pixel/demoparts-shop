@@ -150,6 +150,11 @@ class ShopTestCase(TestCase):
             self.assertEqual(response.status_code, 302)
             self.assertIn(sku, self.cart_skus())
 
+    def put_build(self, *skus):
+        """Send a build to the cart, as the button on the build page does."""
+        return self.client.post(reverse('basket:put-build'), {
+            Product.objects.get(upc=sku).product_class.slug: sku for sku in skus})
+
     def remove(self, sku, **headers):
         """Press "Remove" next to a part in the cart."""
         response = self.change_line(sku, 'DELETE', 'on', **headers)

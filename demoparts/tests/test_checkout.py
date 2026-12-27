@@ -40,6 +40,17 @@ class CheckoutFitTests(ShopTestCase):
         self.open_checkout(guest=False)
         self.assert_ordered(self.place_order(), GOOD_BUILD)
 
+    def test_r06_build_from_the_page_can_be_ordered_as_guest(self):
+        self.put_build(*GOOD_BUILD)
+        self.open_checkout(guest=True)
+        self.assert_ordered(self.place_order(), GOOD_BUILD)
+
+    def test_r06_build_from_the_page_can_be_ordered_signed_in(self):
+        self.sign_in()
+        self.put_build(*GOOD_BUILD)
+        self.open_checkout(guest=False)
+        self.assert_ordered(self.place_order(), GOOD_BUILD)
+
     def test_r08_incomplete_build_can_be_ordered_as_guest(self):
         self.assert_incomplete_build_is_ordered(guest=True)
 

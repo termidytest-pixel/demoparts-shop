@@ -1,11 +1,17 @@
 from html.parser import HTMLParser
+from unittest import mock
 
 from django.urls import reverse
+from oscar.core.loading import get_model
 
-from demoparts.tests.base import GOOD_BUILD, Product, ShopTestCase
+from demoparts.tests.base import (
+    GOOD_BUILD, R01_TEXT, Product, ShopTestCase, StockRecord)
 
 PLACES = (
     'processor', 'motherboard', 'memory', 'graphics card', 'case', 'power supply')
+REPLACE_TEXT = 'Your cart is not empty. This build will replace the parts in it.'
+REFUSED = 'We cannot put this build in the cart: {}. Your cart has not changed.'
+Basket = get_model('basket', 'Basket')
 DRIVES_TEXT = 'We do not sell drives and coolers.'
 
 
@@ -31,6 +37,31 @@ class Links(HTMLParser):
             href, css, text = self.current
             self.links.append((href, css, ' '.join(text.split())))
             self.current = None
+
+
+class PutForm(HTMLParser):
+    """Reads the form with "Put the build in the cart"."""
+
+    def __init__(self, html):
+        super().__init__()
+        self.action, self.data, self.disabled = None, {}, None
+        self.inside = False
+        self.feed(html)
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == 'form':
+            self.inside = attrs.get('class') == 'put'
+            if self.inside:
+                self.action = attrs['action']
+        elif self.inside and tag == 'input':
+            self.data[attrs['name']] = attrs['value']
+        elif self.inside and tag == 'button':
+            self.disabled = 'disabled' in attrs
+
+    def handle_endtag(self, tag):
+        if tag == 'form':
+            self.inside = False
 
 
 class BuildPageTests(ShopTestCase):
@@ -167,3 +198,121 @@ class BuildPageTests(ShopTestCase):
         self.choose(*GOOD_BUILD)
         self.assertNotContains(self.page, 'Still missing')
         self.assertContains(self.page, DRIVES_TEXT, count=1)
+
+    def put_form(self):
+        self.assertContains(self.page, 'Put the build in the cart</button>', count=1)
+        return PutForm(self.page.content.decode())
+
+    def click(self):
+        """Click "Put the build in the cart"."""
+        form = self.put_form()
+        self.assertFalse(form.disabled)
+        self.page = self.client.post(form.action, form.data, follow=True)
+
+    def assert_cart(self, **quantities):
+        """The cart has these parts: CPU_0101=1 stands for one of CPU-0101."""
+        lines = {
+            form.instance.product.upc: form.instance.quantity
+            for form in self.cart().context['formset'].forms}
+        self.assertEqual(
+            lines, {sku.replace('_', '-'): n for sku, n in quantities.items()})
+
+    def assert_good_build_in_cart(self):
+        self.assertRedirects(self.page, reverse('basket:summary'))
+        self.assert_cart(**{sku.replace('-', '_'): 1 for sku in GOOD_BUILD})
+        self.assertEqual(self.page.context['fit_problems'], [])
+
+    def test_r06_click_puts_the_build_in_the_cart(self):
+        self.choose('CASE-0502', 'CPU-0101', 'MB-0201', 'RAM-0301', 'GPU-0402',
+                    'PSU-0601')
+        self.assertNotContains(self.page, REPLACE_TEXT)
+        self.click()
+        self.assert_good_build_in_cart()
+
+    def test_r06_click_replaces_the_cart_as_guest(self):
+        self.assert_click_replaces_the_cart()
+
+    def test_r06_click_replaces_the_cart_signed_in(self):
+        self.sign_in()
+        self.assert_click_replaces_the_cart()
+
+    def assert_click_replaces_the_cart(self):
+        self.add('CPU-0103', 'CPU-0101', 'CPU-0101')
+        self.assert_cart(CPU_0103=1, CPU_0101=2)
+        self.choose(*GOOD_BUILD)
+        self.assertContains(self.page, REPLACE_TEXT, count=1)
+        self.click()
+        self.assert_good_build_in_cart()
+
+    def test_r06_page_says_that_the_cart_will_be_replaced(self):
+        self.assertNotContains(self.page, REPLACE_TEXT)
+        self.add('CPU-0103')
+        self.go(reverse('build'))
+        self.assertContains(self.page, REPLACE_TEXT, count=1)
+        self.remove_from_cart('CPU-0103')
+        self.go(reverse('build'))
+        self.assertNotContains(self.page, REPLACE_TEXT)
+
+    def remove_from_cart(self, sku):
+        super().remove(sku)  # remove() of this class is for the build page
+
+    def test_r06_button_needs_a_part(self):
+        self.add('CPU-0103')
+        self.go(reverse('build'))
+        self.assertTrue(self.put_form().disabled)
+        self.choose('CPU-0101')
+        self.assertFalse(self.put_form().disabled)
+        self.remove('CPU-0101')
+        self.assertTrue(self.put_form().disabled)
+        self.assert_cart(CPU_0103=1)
+
+    def test_r06_click_without_parts_keeps_the_cart(self):
+        self.add('CPU-0103')
+        response = self.client.post(reverse('basket:put-build'))
+        self.assertRedirects(response, reverse('build') + '?place=processor')
+        self.assert_cart(CPU_0103=1)
+
+    def test_r06_failed_click_keeps_the_old_cart(self):
+        self.add('CPU-0103')
+        self.choose(*GOOD_BUILD)
+        form, add_product, added = self.put_form(), Basket.add_product, []
+
+        def fail_on_third(basket, product, *args, **kwargs):
+            if len(added) == 2:
+                raise RuntimeError('broken on purpose')
+            added.append(product)
+            return add_product(basket, product, *args, **kwargs)
+
+        with mock.patch.object(Basket, 'add_product', fail_on_third):
+            with self.assertRaisesMessage(RuntimeError, 'broken on purpose'):
+                self.client.post(form.action, form.data)
+        self.assertEqual(len(added), 2)
+        self.assert_cart(CPU_0103=1)
+
+    def test_r06_sold_out_part_keeps_the_old_cart(self):
+        self.add('CPU-0103')
+        self.choose('CPU-0101', 'MB-0201')
+        address = self.page.request['PATH_INFO'], self.page.request['QUERY_STRING']
+        StockRecord.objects.filter(partner_sku='MB-0201').update(num_in_stock=0)
+        self.click()
+        self.assertRedirects(self.page, '?'.join(address))
+        self.assertContains(
+            self.page, REFUSED.format('ASUS PRIME B760M-A AX is sold out'), count=1)
+        self.assert_build('CPU-0101', 'MB-0201')
+        self.assert_cart(CPU_0103=1)
+
+    def test_r06_part_no_longer_sold_keeps_the_old_cart(self):
+        self.add('CPU-0103')
+        self.choose('CPU-0101', 'MB-0201')
+        Product.objects.filter(upc='MB-0201').update(is_public=False)
+        self.click()
+        self.assertContains(
+            self.page, REFUSED.format('we no longer sell one of the parts'), count=1)
+        self.assert_build('CPU-0101')
+        self.assert_cart(CPU_0103=1)
+
+    def test_r10_build_that_does_not_fit_goes_in_the_cart(self):
+        self.choose('CPU-0101', 'MB-0202')
+        self.click()
+        self.assertContains(self.page, R01_TEXT, count=1)
+        self.assert_cart(CPU_0101=1, MB_0202=1)
