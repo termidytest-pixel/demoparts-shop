@@ -16,6 +16,9 @@
         <section>
             {% include "oscar/partials/alert_messages.html" %}
             <h1>Build your PC</h1>
+            {% for sku in unknown %}
+                <p class="problem unknown everywhere">We do not sell {{ sku|safe }}.</p>
+            {% endfor %}
             {# On a phone the texts stand here, on a laptop in the drawing: build.css hides one of the two (R-15). The text of R-17 is about no part, so it always stands here. #}
             {% for problem in fit_problems %}
                 <p class="problem{% if not problem.stops_order %} unknown{% endif %}{% if problem.rule == "R-17" %} everywhere{% endif %}">{{ problem.text }}</p>
