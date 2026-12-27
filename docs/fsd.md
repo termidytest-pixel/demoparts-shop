@@ -104,9 +104,11 @@ Each rule names its wish from the business requirements (B-1 to B-13).
 
 ## All pages
 
-**R-14 (B-12) Every page says that this is a demo shop.** Also the account pages, the staff pages and the "not found" page.
-*Checked:* build page, cart, checkout, every other page.
+**R-14 (B-12) Every page says that this is a demo shop.** Also the account pages, the staff pages and the "not found" page. We send no emails, so the last page of the checkout says so. It shows the order number, and nothing on it says that an email has been sent.
+*Checked:* build page, cart, checkout, every other page; the texts about emails only on the last page of the checkout.
 - The page of CPU-0101, and an address that does not exist: **"Demo shop: nothing is sold here. Do not enter real personal data. This shop is not connected with the makers of the parts."**
+- A guest orders the good build. The last page has the order number and **"Your order has been placed. We do not send emails, so please write down your order number."** Nothing on the page says that an email has been sent.
+- A signed-in customer orders the good build. The last page has the order number and **"Your order has been placed. We do not send emails. You can find this order in your account."** The words "your account" are a link to this order. Nothing on the page says that an email has been sent.
 
 ## Integrations
 
