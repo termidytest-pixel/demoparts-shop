@@ -4,3 +4,4 @@ One line at the end of every section: a decision, a failure or a number.
 
 - Section 2: the catalogue said "31 results" and showed 22 different parts; Claude found it on page 2, not in the report.
 - Section 3: the product owner said no to Claude four times; the tester did not sign the FSD until "Place order" had its own example (R-11).
+- Section 4: a second reader found four rules without a place in our design and one false claim; for one more rule (R-12) we changed the paper, not the shop.
