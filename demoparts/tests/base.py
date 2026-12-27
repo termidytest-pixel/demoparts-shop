@@ -28,6 +28,11 @@ R03_TEXT = (
     'The graphics card does not fit the case: ASUS TUF Gaming GeForce RTX 5080 16GB '
     'GDDR7 OC Edition is 348 mm long, ASUS Prime AP201 MicroATX Case takes up to 338 mm.')
 R03_START = 'The graphics card does not fit the case'
+R04_TEXT = (
+    'The power supply is too weak: AMD Ryzen 9 7900X (170 W) and ASUS TUF Gaming '
+    'GeForce RTX 5080 16GB GDDR7 OC Edition (360 W) need 530 W together, 689 W with '
+    'the 30% reserve. Corsair CX Series CX650 gives 650 W.')
+R04_START = 'The power supply is too weak'
 R11_TEXT = 'You cannot check out yet: some parts do not fit.'
 
 

@@ -2,7 +2,8 @@
 from demoparts.compat import Part, check_build
 
 # The product attributes that the fit module compares.
-FIT_ATTRIBUTES = ('socket', 'memory_type', 'length_mm', 'max_gpu_length_mm')
+FIT_ATTRIBUTES = (
+    'socket', 'memory_type', 'length_mm', 'max_gpu_length_mm', 'power_w')
 
 
 def check_basket(basket):

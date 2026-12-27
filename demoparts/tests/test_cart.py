@@ -1,10 +1,10 @@
 from demoparts.tests.base import (
     GOOD_BUILD, Product, R01_START, R01_TEXT, R02_START, R02_TEXT, R03_START, R03_TEXT,
-    ShopTestCase)
+    R04_START, R04_TEXT, ShopTestCase)
 
 
 class CartFitTests(ShopTestCase):
-    def test_r01_r02_r03_good_build_has_no_warning_in_cart(self):
+    def test_r01_r02_r03_r04_good_build_has_no_warning_in_cart(self):
         self.add(*GOOD_BUILD)
         self.assertCountEqual(self.cart_skus(), GOOD_BUILD)
         response = self.cart()
@@ -12,6 +12,7 @@ class CartFitTests(ShopTestCase):
         self.assertNotContains(response, R01_START)
         self.assertNotContains(response, R02_START)
         self.assertNotContains(response, R03_START)
+        self.assertNotContains(response, R04_START)
 
     def test_r01_cart_shows_processor_does_not_fit(self):
         self.add('CPU-0101', 'MB-0202')
@@ -38,6 +39,29 @@ class CartFitTests(ShopTestCase):
     def set_length(self, sku, length):
         product = Product.objects.get(upc=sku)
         product.attr.length_mm = length
+        product.save()
+
+    def test_r04_cart_shows_power_supply_is_too_weak(self):
+        self.add('CPU-0102', 'GPU-0401', 'PSU-0601')
+        self.assertContains(self.cart(), R04_TEXT, count=1)
+
+    def test_r04_limit_in_cart(self):
+        self.add('CPU-0102', 'GPU-0401', 'PSU-0601')
+        self.set_power('GPU-0401', 330)
+        response = self.cart()
+        self.assertEqual(response.context['fit_problems'], [])
+        self.assertNotContains(response, R04_START)
+        self.set_power('GPU-0401', 331)
+        self.assertContains(
+            self.cart(),
+            'The power supply is too weak: AMD Ryzen 9 7900X (170 W) and ASUS TUF '
+            'Gaming GeForce RTX 5080 16GB GDDR7 OC Edition (331 W) need 501 W '
+            'together, 652 W with the 30% reserve. Corsair CX Series CX650 gives '
+            '650 W.', count=1)
+
+    def set_power(self, sku, watts):
+        product = Product.objects.get(upc=sku)
+        product.attr.power_w = watts
         product.save()
 
     def test_r09_processor_and_memory_texts_show_together(self):

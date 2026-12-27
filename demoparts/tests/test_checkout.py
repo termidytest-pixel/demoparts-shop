@@ -1,7 +1,11 @@
 from django.urls import reverse
 
 from demoparts.tests.base import (
-    GOOD_BUILD, Order, R01_START, R01_TEXT, R02_TEXT, R03_TEXT, R11_TEXT, ShopTestCase)
+    GOOD_BUILD, Order, R01_START, R01_TEXT, R02_TEXT, R03_TEXT, R04_TEXT, R11_TEXT,
+    ShopTestCase)
+
+# Everything fits. With GPU-0401 added, only R-04 fails.
+AMD_BUILD = ('CPU-0102', 'MB-0202', 'RAM-0301', 'GPU-0402', 'CASE-0502', 'PSU-0601')
 
 
 class CheckoutFitTests(ShopTestCase):
@@ -17,12 +21,12 @@ class CheckoutFitTests(ShopTestCase):
         self.assertCountEqual(
             order.lines.values_list('partner_sku', flat=True), GOOD_BUILD)
 
-    def test_r01_r02_r03_good_build_can_be_ordered_as_guest(self):
+    def test_r01_r02_r03_r04_good_build_can_be_ordered_as_guest(self):
         self.add(*GOOD_BUILD)
         self.open_checkout(guest=True)
         self.assert_good_build_ordered(self.place_order())
 
-    def test_r01_r02_r03_good_build_can_be_ordered_signed_in(self):
+    def test_r01_r02_r03_r04_good_build_can_be_ordered_signed_in(self):
         self.sign_in()
         self.add(*GOOD_BUILD)
         self.open_checkout(guest=False)
@@ -98,3 +102,22 @@ class CheckoutFitTests(ShopTestCase):
         self.open_checkout(guest=False)
         self.add('GPU-0401', 'CASE-0501')
         self.assert_back_in_cart(self.place_order(), R03_TEXT)
+
+    def test_r04_proceed_to_checkout_goes_back_to_cart(self):
+        self.add('CPU-0102', 'GPU-0401', 'PSU-0601')
+        self.assert_back_in_cart(
+            self.client.get(reverse('checkout:index'), follow=True), R04_TEXT)
+
+    # The ticket for R-12 adds the text for 2 graphics cards to these two.
+    def test_r04_place_order_after_second_tab_as_guest(self):
+        self.add(*AMD_BUILD)
+        self.open_checkout(guest=True)
+        self.add('GPU-0401')
+        self.assert_back_in_cart(self.place_order(), R04_TEXT)
+
+    def test_r04_place_order_after_second_tab_signed_in(self):
+        self.sign_in()
+        self.add(*AMD_BUILD)
+        self.open_checkout(guest=False)
+        self.add('GPU-0401')
+        self.assert_back_in_cart(self.place_order(), R04_TEXT)
