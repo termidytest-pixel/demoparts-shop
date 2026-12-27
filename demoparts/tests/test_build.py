@@ -5,7 +5,8 @@ from django.urls import reverse
 from oscar.core.loading import get_model
 
 from demoparts.tests.base import (
-    GOOD_BUILD, R01_TEXT, Product, ShopTestCase, StockRecord)
+    GOOD_BUILD, R01_START, R01_TEXT, R02_START, R02_TEXT, R03_START, R03_TEXT,
+    R04_START, R04_TEXT, R05_START, R05_TEXT, Product, ShopTestCase, StockRecord)
 
 PLACES = (
     'processor', 'motherboard', 'memory', 'graphics card', 'case', 'power supply')
@@ -114,6 +115,90 @@ class BuildPageTests(ShopTestCase):
         self.assertContains(
             self.page, f"<p>Still missing: {', '.join(names)}.</p>", html=True)
 
+    def assert_problems(self, *texts, css='problem'):
+        """The page shows these texts in this style, once each, and no other."""
+        self.assertEqual(len(self.page.context['fit_problems']), len(texts))
+        for text in texts:
+            self.assertContains(
+                self.page, f'<p class="{css}">{text}</p>', count=1, html=True)
+            self.assertContains(self.page, text, count=1)
+
+    def assert_no_problems(self):
+        self.assertEqual(self.page.context['fit_problems'], [])
+        for start in (R01_START, R02_START, R03_START, R04_START, R05_START):
+            self.assertNotContains(self.page, start)
+
+    def test_r01_to_r05_good_build_has_no_warning(self):
+        self.assert_no_problems()
+        for sku in GOOD_BUILD:
+            self.choose(sku)
+            self.assert_no_problems()
+        self.assert_build(*GOOD_BUILD)
+
+    def test_r01_page_shows_processor_does_not_fit(self):
+        self.choose('CPU-0101', 'MB-0202')
+        self.assert_problems(R01_TEXT)
+
+    def test_r02_page_shows_memory_does_not_fit(self):
+        self.choose('RAM-0302', 'MB-0201')
+        self.assert_problems(R02_TEXT)
+
+    def test_r03_page_shows_graphics_card_does_not_fit(self):
+        self.choose('GPU-0401', 'CASE-0501')
+        self.assert_problems(R03_TEXT)
+
+    def test_r03_limit_on_page(self):
+        self.set_length('GPU-0401', 338)
+        self.choose('GPU-0401', 'CASE-0501')
+        self.assert_no_problems()
+        self.set_length('GPU-0401', 339)
+        self.choose('CASE-0501')
+        self.assert_problems(R03_TEXT.replace('348 mm', '339 mm'))
+
+    def test_r04_page_shows_power_supply_is_too_weak(self):
+        self.choose('CPU-0102', 'GPU-0401', 'PSU-0601')
+        self.assert_problems(R04_TEXT)
+
+    def test_r04_limit_on_page(self):
+        self.set_power('GPU-0401', 330)
+        self.choose('CPU-0102', 'GPU-0401', 'PSU-0601')
+        self.assert_no_problems()
+        self.set_power('GPU-0401', 331)
+        self.choose('PSU-0601')
+        self.assert_problems(
+            R04_TEXT.replace('360 W', '331 W').replace('530 W', '501 W')
+            .replace('689 W', '652 W'))
+
+    def test_r05_page_shows_what_we_cannot_check(self):
+        self.clear_value('CASE-0503', 'max_gpu_length_mm')
+        self.choose('GPU-0401', 'CASE-0503')
+        # Not the red style: it would look as if the order is stopped.
+        self.assert_problems(R05_TEXT, css='problem unknown')
+        self.click()
+        self.assert_cart(GPU_0401=1, CASE_0503=1)
+
+    def test_r05_other_problems_still_show_on_page(self):
+        self.clear_value('CASE-0503', 'max_gpu_length_mm')
+        self.choose('GPU-0401', 'CASE-0503', 'CPU-0101', 'MB-0202')
+        self.assertEqual(
+            [problem.text for problem in self.page.context['fit_problems']],
+            [R01_TEXT, R05_TEXT])
+        self.assertContains(
+            self.page, f'<p class="problem">{R01_TEXT}</p>', count=1, html=True)
+        self.assertContains(
+            self.page, f'<p class="problem unknown">{R05_TEXT}</p>', count=1, html=True)
+
+    def test_r09_processor_and_memory_texts_show_together(self):
+        self.choose('CPU-0103', 'MB-0203', 'RAM-0301')
+        self.assert_problems(
+            'The processor does not fit the motherboard: AMD Ryzen 5 7600 needs '
+            'socket AM5, ASUS PRIME B760M-A D4-CSM has socket LGA1700.',
+            'The memory does not fit the motherboard: Corsair VENGEANCE 16GB (2x8GB) '
+            'DDR5 6000MT/s CL36 is DDR5, ASUS PRIME B760M-A D4-CSM takes DDR4.')
+        self.choose('MB-0202')
+        self.assert_build('CPU-0103', 'MB-0202', 'RAM-0301')
+        self.assert_no_problems()
+
     def test_r06_total_changes_with_every_part(self):
         self.assert_total('$0.00')
         self.choose('CASE-0502', 'CPU-0101')
@@ -135,13 +220,16 @@ class BuildPageTests(ShopTestCase):
     def test_r06_remove_empties_the_place(self):
         self.choose('CPU-0101', 'MB-0202')
         self.assert_build('CPU-0101', 'MB-0202')
+        self.assert_problems(R01_TEXT)
         self.remove('MB-0202')
         self.assert_build('CPU-0101')
+        self.assert_no_problems()
         self.assert_total('$194.00')
         self.assert_missing(
             'motherboard', 'memory', 'graphics card', 'case', 'power supply')
         self.choose('MB-0202')
         self.assert_build('CPU-0101', 'MB-0202')
+        self.assert_problems(R01_TEXT)
 
     def test_r06_part_numbers_in_lists_and_your_build(self):
         listed = []

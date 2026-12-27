@@ -1,5 +1,5 @@
 /* The build page, after docs/mockups/build-page.html. Everything is inside .build-page, so other pages keep Oscar's look. */
-.build-page { --mat:#17594a; --line:#2b6d5d; --chalk:#f4f0df; --ink:#16302a; --soft:#52665f; --page:#e9eee8; --sun:#ffd23f;
+.build-page { --mat:#17594a; --line:#2b6d5d; --chalk:#f4f0df; --ink:#16302a; --soft:#52665f; --page:#e9eee8; --bad:#a32a16; --badbg:#ffd8cc; --sun:#ffd23f;
   background:var(--page); color:var(--ink); font:16px/1.4 "Avenir Next","Segoe UI",Roboto,sans-serif; }
 .build-page * { box-sizing:border-box; }
 .build-page p, .build-page ul { margin:0; padding:0; }
@@ -10,6 +10,8 @@
 .build-page h1 { font-size:32px; line-height:1.15; font-weight:700; margin:0 0 12px; }
 .build-page h2 { font-size:24px; line-height:1.4; font-weight:700; margin:4px 0 14px; }
 .build-page h2.chosen { margin:18px 0 0; }
+.build-page .problem { max-width:660px; background:var(--badbg); color:var(--bad); font-weight:600; border-radius:8px; padding:12px 14px; margin-bottom:12px; }
+.build-page .problem.unknown { background:#fff1b8; color:var(--ink); }  /* R-05 does not stop the customer, so it is not red */
 
 .build-page .mat { max-width:660px; background-color:var(--mat); border-radius:14px; padding:14px;
   background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px); background-size:28px 28px; }

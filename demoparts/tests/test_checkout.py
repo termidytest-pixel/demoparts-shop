@@ -176,6 +176,19 @@ class CheckoutFitTests(ShopTestCase):
         self.open_checkout(guest=False)
         self.assert_ordered(self.place_order(), ['GPU-0401', 'CASE-0503'])
 
+    def test_r05_build_from_the_page_can_be_ordered_as_guest(self):
+        self.assert_build_with_unknown_limit_is_ordered(guest=True)
+
+    def test_r05_build_from_the_page_can_be_ordered_signed_in(self):
+        self.sign_in()
+        self.assert_build_with_unknown_limit_is_ordered(guest=False)
+
+    def assert_build_with_unknown_limit_is_ordered(self, guest):
+        self.clear_value('CASE-0503', 'max_gpu_length_mm')
+        self.put_build('GPU-0401', 'CASE-0503')
+        self.open_checkout(guest)
+        self.assert_ordered(self.place_order(), ['GPU-0401', 'CASE-0503'])
+
     def test_r05_does_not_hide_a_problem_that_stops_the_order_as_guest(self):
         self.clear_value('CASE-0503', 'max_gpu_length_mm')
         self.add('GPU-0401', 'CASE-0503')
