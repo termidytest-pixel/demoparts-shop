@@ -15,6 +15,16 @@ GRAPHICS_CARD = 'graphics-card'
 CASE = 'case'
 POWER_SUPPLY = 'power-supply'
 
+# The customer's words for more than one part of a kind (R-12).
+PLURALS = {
+    PROCESSOR: 'processors',
+    MOTHERBOARD: 'motherboards',
+    MEMORY: 'memory kits',
+    GRAPHICS_CARD: 'graphics cards',
+    CASE: 'cases',
+    POWER_SUPPLY: 'power supplies',
+}
+
 # What each check compares: (kind, value, the customer's words for the value).
 COMPARED_VALUES = (
     # R-01
@@ -55,12 +65,33 @@ def check_build(parts):
     """Return a list of Problems. An empty list means: nothing wrong found."""
     parts = list(parts)
     return [
+        # First, because removing the extra part often solves the rest too.
+        *check_one_of_each_kind(parts),
         *check_processor_fits_motherboard(parts),
         *check_memory_fits_motherboard(parts),
         *check_graphics_card_fits_case(parts),
         *check_power_supply_is_strong_enough(parts),
         *check_missing_data(parts),
     ]
+
+
+def check_one_of_each_kind(parts):
+    """R-12: one cart is one PC. Two of the same part count as two."""
+    problems = []
+    for kind, plural in PLURALS.items():
+        same_kind = of_kind(parts, kind)
+        count = sum(part.quantity for part in same_kind)
+        if count <= 1:
+            continue
+        problems.append(Problem(
+            rule='R-12',
+            text=(
+                f'One cart is one PC, and you have {count} {plural}. '
+                'Please keep one and order the rest separately.'),
+            parts=tuple(same_kind),
+            stops_order=True,
+        ))
+    return problems
 
 
 def check_processor_fits_motherboard(parts):
