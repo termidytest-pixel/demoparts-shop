@@ -1,0 +1,6 @@
+sku,category,maker,product_name,socket,memory_type,length_mm,max_gpu_length_mm,power_w,form_factor,fits_boards,price_usd,price_kind,source_url,read_on,unit
+CPU-0104,processor,AMD,AMD Ryzen 7 7700,AM4,,,,65,,,329.00,supplier,supplier list,2026-12-27,
+GPU-0403,graphics card,ASUS,Dual GeForce RTX 5060 8GB GDDR7 OC Edition,,,228,,145,,,519.99,supplier,supplier list,2026-12-27,mm
+CASE-0503,case,NZXT,H5 Flow,,,,16,,ATX,mini-ITX; micro-ATX; ATX; E-ATX up to 277 mm,94.99,supplier,supplier list,2026-12-27,in
+CASE-0504,case,Corsair,FRAME 4000D Modular Mid-Tower PC Case,,,,430,,ATX,mini-ITX; micro-ATX; ATX; E-ATX up to 277 mm,104.99,supplier,supplier list,2026-12-27,mm
+PSU-0602,power supply,Corsair,RMe Series RM850e,,,140,,850,ATX,,109.99,supplier,supplier list,2026-12-27,mm
