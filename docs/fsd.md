@@ -74,7 +74,7 @@ Each rule names its wish from the business requirements (B-1 to B-12).
 *Checked:* cart.
 - With MB-0202 in the cart, add CPU-0101 from its product page: it goes in, and the cart shows the R-01 text.
 
-**R-11 (B-9) Nobody checks out with parts that do not fit.** This holds at every step until the order is placed, for guests and signed-in customers. The customer is taken back to the cart.
+**R-11 (B-9) Nobody checks out with parts that do not fit.** The main steps of the checkout check it, and "Place order" always checks it, for guests and signed-in customers. The customer is taken back to the cart.
 *Checked:* checkout.
 - CPU-0101 + MB-0202, "Proceed to checkout": **"You cannot check out yet: some parts do not fit."** and the R-01 text. No order is made. Replace MB-0202 with MB-0201: the checkout opens.
 - The checkout is open with the good build. Add MB-0202 in a second tab, then press "Place order" in the first: back to the cart, no order is made. The cart shows the R-12 text for 2 motherboards and the R-01 text for MB-0202. Test it as a guest and as a signed-in customer.
