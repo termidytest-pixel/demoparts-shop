@@ -1,1 +1,27 @@
 {# R-30: saving this build, and the link to the saved builds. Stands under the list "Your build". Styles: the R-30 section of build.css. #}
+<div class="save" id="save-build">
+    {% if request.user.is_authenticated %}
+        {% with taken=request.GET.taken %}
+            <form method="post" action="{% url "saved_builds:save" %}">
+                {% csrf_token %}
+                {% include "oscar/build/partials/saved_builds_parts.html" %}
+                <label for="save-name">Name</label>
+                <input type="text" id="save-name" name="name" value="{{ taken|default:"" }}" maxlength="50" required autocomplete="off">
+                <button type="submit"{% if not has_parts %} disabled{% endif %}>Save this build</button>
+            </form>
+            {# A form of its own: "Replace" is only about the name in the question, also when the customer changes the field above. #}
+            {% if taken and has_parts %}
+                <form class="taken" method="post" action="{% url "saved_builds:save" %}">
+                    {% csrf_token %}
+                    {% include "oscar/build/partials/saved_builds_parts.html" %}
+                    <input type="hidden" name="name" value="{{ taken }}">
+                    <p>You already have a build with this name. Do you want to replace it?</p>
+                    <button type="submit" name="replace" value="yes">Replace</button>
+                </form>
+            {% endif %}
+        {% endwith %}
+        <a class="saved" href="{% url "saved_builds:list" %}">Saved builds</a>
+    {% else %}
+        <a class="saved" href="{% url "customer:login" %}?next={{ request.get_full_path|urlencode:"" }}">Sign in to save this build</a>
+    {% endif %}
+</div>
