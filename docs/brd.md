@@ -37,6 +37,11 @@ We check both numbers before we open, on a list of builds whose right answers th
 - **B-11** The customer pays in cash when the parcel arrives. There is no other way to pay.
 - **B-12** Every page says that this is a demo shop and nothing is sold.
 
+**Second request**
+- **B-30** A signed-in customer saves a build under a name and opens it again later. The list in the account shows the name of each saved build and its total at today's prices.
+- **B-31** A full set, all six parts that fit each other, costs 5% less.
+- **B-32** When only one piece of a part is left, the customer sees it before they choose it.
+
 ## Not in version 1.0
 - **The motherboard and the case:** we do not check that the motherboard fits the case. We know that 9 of the 30 pairs in our catalogue do not fit, and that such an order goes through.
 - Any other fit check, such as the power supply size against the case
