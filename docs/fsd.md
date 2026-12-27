@@ -124,6 +124,7 @@ The fit checks are a separate part of our shop, the **fit module**. The shop ask
 - which rule it is, for example R-01;
 - the text for the customer, word for word as in that rule;
 - which parts it is about;
+- the numbers it compared, in short, for the log of the shop;
 - whether it stops the order: yes for R-01 to R-04 and R-12, no for R-05.
 
 **The special cases:**

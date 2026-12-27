@@ -202,6 +202,38 @@ HAYSTACK_CONNECTIONS = {
 # Development: print emails (order confirmations) in the runserver terminal.
 EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
+# One line for each fit answer, order and imported change, for support. The
+# lines are written by demoparts/shop_log.py. No personal data goes in.
+SHOP_LOG = BASE_DIR / 'logs' / 'shop.log'
+SHOP_LOG.parent.mkdir(exist_ok=True)
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'shop_log': {
+            '()': 'demoparts.shop_log.UtcFormatter',
+            'format': '%(asctime)s %(levelname)s %(message)s',
+            'datefmt': '%Y-%m-%dT%H:%M:%SZ',
+        },
+    },
+    'handlers': {
+        'shop_log': {
+            'class': 'logging.FileHandler',
+            'filename': SHOP_LOG,
+            'encoding': 'utf-8',
+            'delay': True,
+            'formatter': 'shop_log',
+        },
+    },
+    'loggers': {
+        'demoparts.shop_log': {
+            'handlers': ['shop_log'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+    },
+}
+
 
 # Oscar shop settings (override the defaults imported at the top)
 

@@ -396,3 +396,74 @@ class CashPaymentTests(ShopTestCase):
         self.add(*GOOD_BUILD)
         self.open_checkout(guest=False)
         self.assert_ordered_with_cash()
+
+
+class CheckoutLogTests(ShopTestCase):
+    def assert_blocked_order_is_logged(self, guest):
+        self.add('CPU-0101', 'MB-0201')
+        self.open_checkout(guest)
+        self.remove('MB-0201')
+        self.add('MB-0202')
+        with self.new_log_lines() as lines:
+            self.place_order()
+        self.assertEqual(Order.objects.count(), 0)
+        # "Place order" is stopped, and then the cart opens.
+        order = lines[0].split()[0]
+        self.assertRegex(order, r'^order=\d{6}$')
+        self.assertEqual(lines, [
+            f'{order} where={where} rule=R-01 result=blocked parts=CPU-0101,MB-0202 '
+            'reason="processor LGA1700 != motherboard AM5"'
+            for where in ('checkout', 'cart')])
+
+    def test_r00_blocked_place_order_is_logged_as_guest(self):
+        self.assert_blocked_order_is_logged(guest=True)
+
+    def test_r00_blocked_place_order_is_logged_signed_in(self):
+        self.sign_in()
+        self.assert_blocked_order_is_logged(guest=False)
+
+    def assert_order_is_logged(self, guest):
+        self.add('CPU-0101', 'MB-0201')
+        self.open_checkout(guest)
+        with (self.new_log_lines() as lines,
+              self.captureOnCommitCallbacks() as callbacks):
+            self.place_order()
+        order = Order.objects.get()
+        parts = 'parts=CPU-0101,MB-0201'
+        self.assertEqual(lines, [
+            f'order={order.number} where=checkout rule=- result=ok {parts} '
+            'reason="no problem found"'])
+        # The order line waits until the database has saved the order.
+        with self.new_log_lines() as lines:
+            for callback in callbacks:
+                callback()
+        self.assertEqual(lines, [
+            f'order={order.number} where=checkout rule=- result=ordered {parts} '
+            f'reason="total {order.total_incl_tax} USD"'])
+
+    def test_r00_order_is_logged_as_guest(self):
+        self.assert_order_is_logged(guest=True)
+
+    def test_r00_order_is_logged_signed_in(self):
+        self.sign_in()
+        self.assert_order_is_logged(guest=False)
+
+    def assert_no_personal_data(self, guest):
+        with self.new_log_lines() as lines:
+            self.add(*GOOD_BUILD)
+            self.open_checkout(guest)
+            with self.captureOnCommitCallbacks(execute=True):
+                self.place_order()
+        text = '\n'.join(lines)
+        self.assertIn('result=ordered', text)
+        for private in (
+                '@', 'example.com', 'Customer', 'customer', 'Test', 'Street',
+                'New York', '10001 ', 'guest'):
+            self.assertNotIn(private, text)
+
+    def test_r00_log_has_no_personal_data_as_guest(self):
+        self.assert_no_personal_data(guest=True)
+
+    def test_r00_log_has_no_personal_data_signed_in(self):
+        self.sign_in()
+        self.assert_no_personal_data(guest=False)

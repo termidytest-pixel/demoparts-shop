@@ -1,7 +1,13 @@
+from unittest import mock
+
+from oscar.core.loading import get_model
+
 from demoparts.tests.base import (
     CABLE, GOOD_BUILD, R01_START, R01_TEXT, R02_START, R02_TEXT, R03_START, R03_TEXT,
     R04_START, R04_TEXT, R05_START, R05_TEXT, R12_START, R17_TEXT,
     ShopTestCase, r12_text)
+
+Basket = get_model('basket', 'Basket')
 
 
 class CartFitTests(ShopTestCase):
@@ -228,3 +234,57 @@ class CartFitTests(ShopTestCase):
         [entry] = log.output
         self.assertIn('Traceback', entry)
         self.assertIn('broken on purpose', entry)
+
+
+class CartLogTests(ShopTestCase):
+    def cart_lines(self):
+        """Open the cart and return its log lines without the order number."""
+        with self.new_log_lines() as lines:
+            self.assertEqual(self.cart().status_code, 200)
+        number = 100000 + Basket.objects.get().pk
+        for line in lines:
+            self.assertTrue(line.startswith(f'order={number} where=cart '), line)
+        return [line.split(' where=cart ')[1] for line in lines]
+
+    def test_r00_cart_logs_each_problem(self):
+        self.add('CPU-0101', 'MB-0202', 'GPU-0401', 'CASE-0501')
+        self.assertEqual(self.cart_lines(), [
+            'rule=R-01 result=blocked parts=CPU-0101,MB-0202 '
+            'reason="processor LGA1700 != motherboard AM5"',
+            'rule=R-03 result=blocked parts=GPU-0401,CASE-0501 '
+            'reason="card 348 mm > case 338 mm"'])
+
+    def test_r00_cart_logs_ok(self):
+        self.add('CPU-0101', 'MB-0201')
+        self.assertEqual(self.cart_lines(), [
+            'rule=- result=ok parts=CPU-0101,MB-0201 reason="no problem found"'])
+
+    def test_r00_empty_cart_logs_nothing(self):
+        with self.new_log_lines() as lines:
+            self.cart()
+        self.assertEqual(lines, [])
+        self.add('CPU-0101')
+        self.remove('CPU-0101')
+        self.assertEqual(self.cart_lines(), [])
+
+    def test_r00_missing_data_is_logged_as_not_checked(self):
+        self.clear_value('CASE-0503', 'max_gpu_length_mm')
+        self.add('GPU-0401', 'CASE-0503')
+        self.assertEqual(self.cart_lines(), [
+            'rule=R-05 result=not_checked parts=CASE-0503 '
+            'reason="maximum graphics card length is not known"'])
+
+    def test_r00_broken_check_is_logged(self):
+        self.add('CPU-0101', 'MB-0201')
+        with self.broken_check():
+            self.assertEqual(self.cart_lines(), [
+                'rule=R-17 result=blocked parts=CPU-0101,MB-0201 '
+                'reason="the check is broken"'])
+
+    def test_r00_cart_works_when_the_log_cannot_be_written(self):
+        self.add('CPU-0101', 'MB-0202')
+        with (mock.patch('demoparts.shop_log.shop_log.info', side_effect=OSError),
+              self.assertLogs('demoparts.shop_log_errors', 'ERROR')):
+            response = self.cart()
+        self.assertContains(response, R01_TEXT, count=1)
+        self.assertNotContains(response, R17_TEXT)

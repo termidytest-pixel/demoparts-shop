@@ -321,3 +321,20 @@ class OtherKindTests(SimpleTestCase):
         [problem] = check_build([self.CABLE, CPU_0101, MB_0202])
         self.assertEqual(problem.rule, 'R-01')
         self.assertEqual(problem.parts, (CPU_0101, MB_0202))
+
+
+class ReasonTests(SimpleTestCase):
+    def test_r00_every_problem_has_a_reason(self):
+        unknown = replace(CASE_0503, data={})
+        for parts, rule, reason in (
+                ([CPU_0101, MB_0202], 'R-01', 'processor LGA1700 != motherboard AM5'),
+                ([RAM_0302, MB_0201], 'R-02', 'memory DDR4 != motherboard DDR5'),
+                ([GPU_0401, CASE_0501], 'R-03', 'card 348 mm > case 338 mm'),
+                ([CPU_0102, GPU_0401, PSU_0601], 'R-04',
+                 'power supply 650 W < 689 W (170 W + 360 W, with the 30% reserve)'),
+                ([GPU_0401, unknown], 'R-05',
+                 'maximum graphics card length is not known'),
+                ([MB_0201, MB_0202], 'R-12', '2 motherboards > 1')):
+            with self.subTest(rule=rule):
+                [problem] = check_build(parts)
+                self.assertEqual((problem.rule, problem.reason), (rule, reason))
