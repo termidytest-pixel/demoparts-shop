@@ -24,6 +24,7 @@ We check both numbers before we open, on a list of builds whose right answers th
   4. the power supply gives at least 30% more than the processor and the graphics card need together.
 - **B-4** The build page says what is still missing, and says openly that we do not sell drives and coolers. An incomplete PC can be ordered.
 - **B-5** The build page has our own, modern look.
+- **B-13** A sold-out part stays in the list, says so, and cannot be chosen.
 
 **Warn and stop**
 - **B-6** The build page and the cart show at once what does not fit and why, in plain words with the numbers next to them.
