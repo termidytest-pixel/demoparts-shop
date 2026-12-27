@@ -69,7 +69,8 @@ class DemoNoticeTests(ShopTestCase):
     def test_r14_staff_pages(self):
         self.assert_notice_at('dashboard:login')
         self.sign_in_staff()
-        self.assert_notice_at('dashboard:index', 'dashboard:order-list')
+        self.assert_notice_at(
+            'dashboard:index', 'dashboard:order-list', 'assistant-switch')
 
     def test_r14_django_admin(self):
         self.assert_notice_at('admin:login')

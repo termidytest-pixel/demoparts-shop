@@ -1,4 +1,5 @@
 import json
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from threading import Event
 from types import SimpleNamespace
@@ -9,12 +10,13 @@ import httpx2
 from django.apps import apps
 from django.contrib.sessions.models import Session
 from django.db import connection
-from django.test import override_settings
+from django.test import Client, override_settings
 from django.urls import resolve, reverse
 
 from demoparts.assistant import conversation as conversations
-from demoparts.assistant import model
+from demoparts.assistant import limits, model
 from demoparts.assistant.model import Outcome, Question, Reply
+from demoparts.assistant.models import DailyUse, Switch
 from demoparts.assistant.questions import answer_question
 from demoparts.tests.base import GOOD_BUILD, Product, ShopTestCase, StockRecord
 
@@ -28,6 +30,7 @@ NOT_AVAILABLE_HTML = (
     'The assistant is not available right now. You can choose the parts yourself: '
     '<a href="/build-your-pc/">Build your PC</a>.')
 FIELD = '<textarea'
+REAL_ASK_MODEL = model.ask_model  # the tests of the page replace it
 
 
 def words(text):
@@ -52,6 +55,7 @@ class AssistantPageTests(ShopTestCase):
     """The page with a false ask_model: nothing here calls the real service."""
 
     def setUp(self):
+        limits.turn(True)
         patcher = mock.patch('demoparts.assistant.model.ask_model')
         self.ask_model = patcher.start()
         self.ask_model.return_value = words('Good choice.')
@@ -330,6 +334,241 @@ class AssistantPageTests(ShopTestCase):
 
 
 @override_settings(DEMOPARTS_ANTHROPIC_API_KEY='a-false-key')
+class LimitAndSwitchTests(ShopTestCase):
+    """The daily limit and the switch (R-26), with a false ask_model."""
+
+    MENU_LINK = '<a class="nav-link" href="/help-me-choose/">Help me choose</a>'
+    LAST_START = 988_000_000  # with one more request at most exactly $1.00
+
+    def setUp(self):
+        limits.turn(True)
+        patcher = mock.patch('demoparts.assistant.model.ask_model')
+        self.ask_model = patcher.start()
+        self.ask_model.return_value = words('Good choice.')
+        self.addCleanup(patcher.stop)
+
+    def page(self):
+        return self.client.get(reverse('assistant'))
+
+    def write(self, message='A PC for photos', client=None):
+        return (client or self.client).post(
+            reverse('assistant'), {'message': message}, follow=True)
+
+    def spend(self, nanodollars):
+        DailyUse.objects.update_or_create(
+            day=limits.get_today(), defaults={'nanodollars': nanodollars})
+
+    def assert_closed(self, response):
+        self.assertContains(response, NOT_AVAILABLE_HTML)
+        self.assertNotContains(response, FIELD)
+
+    def test_r26_switch_starts_as_off(self):
+        Switch.objects.all().delete()  # as after the migration
+        self.assert_closed(self.page())
+        self.write()
+        self.ask_model.assert_not_called()
+
+    def test_r26_switch_off_replaces_the_field(self):
+        self.write()
+        limits.turn(False)
+        response = self.page()
+        self.assert_closed(response)
+        self.assertContains(response, 'Good choice.')
+        self.assert_closed(self.page())  # opening it again does not help
+
+    def test_r26_limit_reached_replaces_the_field(self):
+        self.write()
+        self.spend(self.LAST_START + 1)
+        response = self.page()
+        self.assert_closed(response)
+        self.assertContains(response, 'Good choice.')
+        self.assert_closed(self.page())
+
+    def test_r26_late_answer_replaces_the_field(self):
+        may_answer = Event()
+        self.addCleanup(may_answer.set)
+        with (mock.patch.object(model, 'send', lambda *args: may_answer.wait(10)),
+              mock.patch.object(conversations, 'SECONDS', 0.2),
+              self.assertLogs(model.logger, 'ERROR')):
+            self.ask_model.side_effect = REAL_ASK_MODEL
+            self.assert_closed(self.write())
+        self.assertFalse(may_answer.is_set())  # we did not wait for it
+        self.assertEqual(limits.get_use().cost, model.HIGHEST_COST)
+
+    def test_r26_switch_works_from_the_next_message(self):
+        def switch_off(*args):
+            if limits.is_on():
+                limits.turn(False)
+                return find_parts('case', '')
+            return words('The running answer.')
+
+        self.ask_model.side_effect = switch_off
+        response = self.write()
+        self.assertContains(response, 'The running answer.')
+        self.assert_closed(response)
+        self.write('The next message')
+        self.assertEqual(self.ask_model.call_count, 2)
+
+    def test_r26_message_waits_while_the_switch_is_off(self):
+        limits.turn(False)
+        self.assert_closed(self.write())
+        limits.turn(True)
+        self.assertContains(self.page(), 'A PC for photos</textarea>')
+        self.ask_model.assert_not_called()
+        self.assertEqual(limits.get_use().conversations, 0)
+
+    def test_r26_menu_link_is_gone_when_the_switch_is_off(self):
+        for name in ('build', 'basket:summary', 'assistant'):
+            with self.subTest(page=name):
+                limits.turn(True)
+                self.assertContains(
+                    self.client.get(reverse(name)), self.MENU_LINK, html=True)
+                limits.turn(False)
+                self.assertNotContains(
+                    self.client.get(reverse(name)), self.MENU_LINK, html=True)
+
+    def test_r26_menu_link_stays_when_the_limit_is_reached(self):
+        self.spend(1_000_000_000)
+        self.assertContains(self.page(), self.MENU_LINK, html=True)
+
+    def test_r26_request_that_could_pass_the_limit_is_not_sent(self):
+        self.spend(self.LAST_START)
+        self.assertContains(self.page(), FIELD)
+        self.ask_model.return_value = NOT_AVAILABLE  # it costs the most
+        self.write()
+        self.assertEqual(self.ask_model.call_count, 1)
+        self.assertEqual(limits.get_use().cost, Decimal('1'))
+        self.spend(self.LAST_START + 1)
+        self.assert_closed(self.write())
+        self.assertEqual(self.ask_model.call_count, 1)
+        self.assertEqual(limits.get_use().nanodollars, self.LAST_START + 1)
+
+    def test_r26_limit_in_the_middle_of_a_message(self):
+        self.spend(self.LAST_START)
+        self.ask_model.return_value = find_parts('case', '')
+        with self.assertLogs(conversations.logger, 'ERROR'):
+            response = self.write()
+        self.assert_closed(response)
+        self.assertEqual(self.ask_model.call_count, 1)
+        self.assertEqual(
+            limits.get_use().nanodollars, self.LAST_START + 1_000_000)
+
+    def test_r26_two_customers_at_once_cannot_pass_the_limit(self):
+        other = Client()
+
+        def other_customer_writes(*args):
+            self.assert_closed(self.write('Me too', client=other))
+            return words('Good choice.')
+
+        self.spend(self.LAST_START)
+        self.ask_model.side_effect = other_customer_writes
+        self.assertContains(self.write(), 'Good choice.')
+        self.assertEqual(self.ask_model.call_count, 1)
+
+    def test_r26_reserve_checks_the_limit_itself(self):
+        # Two customers can both see an open page before either reserves.
+        self.spend(self.LAST_START)
+        self.assertEqual(limits.reserve(), limits.get_today())
+        self.assertIsNone(limits.reserve())
+        self.assertEqual(limits.get_use().cost, Decimal('1'))
+
+    def test_r26_real_cost_replaces_the_reservation(self):
+        def during_the_request(*args):
+            self.assertEqual(limits.get_use().cost, model.HIGHEST_COST)
+            return words('Good choice.')
+
+        self.ask_model.side_effect = during_the_request
+        self.write()
+        self.assertEqual(limits.get_use().cost, Decimal('0.001'))
+
+    def test_r26_reservation_stays_without_an_answer(self):
+        self.ask_model.return_value = NOT_AVAILABLE
+        self.write()
+        self.assertEqual(limits.get_use().cost, model.HIGHEST_COST)
+
+    def test_r26_new_day_starts_at_midnight_utc(self):
+        clock = SimpleNamespace(now=datetime(2027, 1, 1, 23, 59, 59, tzinfo=UTC))
+
+        def past_midnight(*args):
+            clock.now = datetime(2027, 1, 2, tzinfo=UTC)
+            return words('Good choice.')
+
+        with (mock.patch.object(limits.timezone, 'now', lambda: clock.now),
+              override_settings(TIME_ZONE='America/New_York')):
+            self.spend(self.LAST_START + 1)
+            self.assert_closed(self.page())
+            self.spend(self.LAST_START)
+            self.ask_model.side_effect = past_midnight
+            self.assertContains(self.write(), FIELD)
+        [use] = DailyUse.objects.all()  # the cost is on the day it was reserved
+        self.assertEqual(
+            (use.day, use.nanodollars), (date(2027, 1, 1), self.LAST_START + 1_000_000))
+
+    def test_r25_conversation_is_counted_once(self):
+        self.page()
+        self.assertEqual(limits.get_use().conversations, 0)
+        self.ask_model.return_value = NOT_AVAILABLE
+        self.write()
+        self.ask_model.return_value = words('Good choice.')
+        self.write()
+        self.write('A smaller one')
+        self.assertEqual(limits.get_use().conversations, 1)
+        self.client.post(reverse('assistant-start-again'))
+        self.write()
+        self.assertEqual(limits.get_use().conversations, 2)
+
+    def test_r25_only_cost_and_number_of_conversations_are_kept(self):
+        self.assertEqual(
+            {field.name for field in DailyUse._meta.fields},
+            {'id', 'day', 'nanodollars', 'conversations'})
+        self.assertEqual(
+            {table.__name__ for table in apps.get_app_config('assistant').get_models()},
+            {'DailyUse', 'Switch'})
+
+    def test_r26_long_conversation_loses_its_oldest_messages(self):
+        # Letters of more than one byte: the limit is in bytes.
+        self.ask_model.return_value = words('\u20ac' * 15_000)
+        for number in (1, 2, 3, 4):
+            response = self.write(f'Message {number}')
+        self.assertContains(response, 'Message 1')
+        self.assertEqual(
+            [message['content'] for message in self.ask_model.call_args.args[1][::2]],
+            ['Message 2', 'Message 3', 'Message 4'])
+        self.assertLessEqual(
+            model.get_size(*self.ask_model.call_args.args[:3]), model.MAX_REQUEST_BYTES)
+
+    def staff_page(self, browser, **data):
+        url = reverse('assistant-switch')
+        return browser.post(url, data, follow=True) if data else browser.get(url)
+
+    def test_r26_staff_switch_it_on_and_off(self):
+        limits.turn(False)
+        staff = self.staff_browser()
+        self.assertContains(
+            staff.get(reverse('dashboard:index')), 'href="/dashboard/assistant/"')
+        self.assertContains(self.staff_page(staff), 'Switch on')
+        self.assertContains(self.staff_page(staff, switch='on'), 'Switch off')
+        self.assertContains(self.page(), FIELD)
+        self.write()
+        self.assertContains(
+            self.staff_page(staff), '$0.0010 of $1.00, conversations: 1.')
+        self.staff_page(staff, switch='something else')
+        self.assertTrue(limits.is_on())
+        self.staff_page(staff, switch='off')
+        self.staff_page(staff, switch='off')  # a second click changes nothing
+        self.assert_closed(self.page())
+
+    def test_r26_only_staff_can_use_the_switch(self):
+        url = reverse('assistant-switch')
+        for response in (self.client.get(url), self.client.post(url, {'switch': 'off'})):
+            self.assertRedirects(response, f"{reverse('dashboard:login')}?next={url}")
+        self.sign_in()
+        for response in (self.client.get(url), self.client.post(url, {'switch': 'off'})):
+            self.assertEqual(response.status_code, 403)
+        self.assertTrue(limits.is_on())
+
+
+@override_settings(DEMOPARTS_ANTHROPIC_API_KEY='a-false-key')
 class AskModelTests(ShopTestCase):
     """ask_model with a false network: the real package, but no real service."""
 
@@ -432,6 +671,20 @@ class AskModelTests(ShopTestCase):
             reply = self.ask(late)
         self.assertEqual((reply.outcome, reply.cost), (Outcome.NOT_AVAILABLE, 0))
         self.assertEqual(self.requests, [])
+
+    def test_r26_too_long_request_is_not_sent(self):
+        with (mock.patch.object(model, 'MAX_REQUEST_BYTES', 100),
+              self.assertLogs(model.logger, 'ERROR')):
+            reply = self.ask(self.message('end_turn', {'type': 'text', 'text': 'Hi'}))
+        self.assertEqual((reply.outcome, reply.cost), (Outcome.NOT_CORRECT, 0))
+        self.assertEqual(self.requests, [])
+
+    def test_r26_size_counts_what_the_model_sent(self):
+        reply = self.ask(self.message('tool_use', self.THINKING, {
+            'type': 'tool_use', 'id': 'toolu_1', 'name': 'find_parts',
+            'input': {'kind': 'case', 'words': 'x' * 1000}}))
+        size = model.get_size('', [{'role': 'assistant', 'content': reply.content}], [])
+        self.assertGreater(size, 1000)
 
     def test_r25_log_has_no_conversation(self):
         def repeats_the_conversation(request):
