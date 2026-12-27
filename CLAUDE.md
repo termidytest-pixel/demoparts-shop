@@ -25,6 +25,9 @@ python manage.py test demoparts.tests.test_cart.CartFitTests.test_r09_old_notice
 # Ticket and rule in every commit since main; --title "..." checks a pull request title too
 python tools/check_rule_numbers.py
 
+# Is a running shop good or bad? The five signs of docs/release.md; places two test orders
+python tools/smoke_check.py https://...
+
 # A new worktree (claude --worktree <name>) has no .venv: make it there, then start Claude again
 python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt -r tools/requirements.txt
 ```
@@ -50,6 +53,13 @@ Two jobs in `.github/workflows/` start on every pull request to `main`. The repo
 - **Review**: Claude reads the change by `REVIEW.md` from `main`, if it is there, and comments. It has no Bash and cannot write to the code. Pull requests from forks get no review, because GitHub gives them no secrets.
 - `.claude/settings.json` also reaches the Review job, which runs on a computer without our sandbox. The job turns the sandbox off with `--settings` in `claude_args`; after a change to `settings.json`, check that Review still starts.
 
+## Release
+
+Two free services on Render, in `render.yaml`: staging follows `main`, the public shop is deployed only by a person. `docs/release.md` says what a bad release is, who rolls back and how; `docs/release-notes.md` is for customers.
+
+- `build.sh` makes the database, the index and the static files from nothing in every build, and deletes the old ones first. It refuses to run outside Render; do not go around that.
+- Render's free level has no disk: what is written after the deploy is lost at the next sleep. `/accounts/login/` is the health check because it is light; a slow one makes Render restart the shop.
+
 ## Architecture
 
 Almost all behaviour comes from Oscar; `demoparts/` is a thin layer of settings, template overrides, one import command, a search backend, the fit module (`compat`), the build page (`build`) and two forked Oscar apps (`basket`, `checkout`). The project defines no models of its own. When behaviour isn't in this repo, look in `.venv/lib/python3.12/site-packages/oscar/`.
@@ -59,7 +69,8 @@ Almost all behaviour comes from Oscar; `demoparts/` is a thin layer of settings,
 - **Fit checks**: the rules live only in `demoparts/compat/`, which imports nothing from the shop. The cart, the checkout and the build page all ask it through `demoparts/apps/basket/fit.py`; a new attribute to compare must be added to `FIT_ATTRIBUTES` there. When the module breaks, `fit.py` logs the error and answers with one R-17 problem that stops the order, so never call `check_build` past it. The checkout stops an order in `check_basket_is_valid` (`demoparts/apps/checkout/session.py`), not in `get_pre_conditions`, which "Place order" goes past. Run the tests after every Oscar upgrade: if Oscar renames that method, the check stops silently. See `docs/decisions/0001-where-the-fit-check-runs.md`.
 - **Build page**: `demoparts/build/views.py`, at `/build-your-pc/`. It is our own page, not an Oscar fork. The build lives only in the address (`?processor=CPU-0101&case=CASE-0502`): every choice is a link and the server draws the page again, so the rules need no copy in JavaScript. Each fit text is in the HTML twice, above the drawing (phone) and in it (laptop), and `build.css` hides one of them; only the R-17 text is above the drawing at every width. "Put the build in the cart" posts to `PutBuildView` in `demoparts/apps/basket/views.py`; it and the page find the parts through `demoparts/build/parts.py`.
 - **Settings**: `settings.py` star-imports `oscar.defaults` at the top, and the `OSCAR_*` values at the bottom override it. Many effective settings (e.g. `HAYSTACK_SIGNAL_PROCESSOR`) are therefore only visible in Oscar's `defaults.py`.
-- **Secret key**: it comes from `DJANGO_SECRET_KEY` in the environment, through `demoparts/secret_key.py`; Django does not open `.env` itself. Without it, every start gets a new random key while `DEBUG` is on (tests, Checks and Claude's sandbox work, but a restart of `runserver` signs everybody out), and with `DEBUG` off Django does not start.
+- **On Render**: Render sets `RENDER`, and that turns `DEBUG` off and switches on the block at the end of `settings.py` (host, secure cookies, WhiteNoise, no emails, errors in the log). Everywhere else `DEBUG` is on.
+- **Secret key**: it comes from `DJANGO_SECRET_KEY` in the environment, through `demoparts/secret_key.py`; Django does not open `.env` itself. Without it, every start gets a new random key while `DEBUG` is on (tests, Checks and Claude's sandbox work, but a restart of `runserver` signs everybody out), and with `DEBUG` off Django does not start. Render makes a key for each of the two services.
 - **Templates**: files under `demoparts/templates/oscar/` shadow Oscar's templates of the same path, because `demoparts` comes before the Oscar apps in `INSTALLED_APPS`. They extend the template they shadow (`{% extends "oscar/base.html" %}` inside `oscar/base.html`) and override single blocks rather than copying the whole file. Templates for forked apps go here too: the forked app comes after `oscar.config.Shop` in `INSTALLED_APPS`, so Oscar's version would win over a template inside it.
 - **Models**: get Oscar models through `oscar.core.loading.get_model`, not direct imports, as `import_parts` does.
 
