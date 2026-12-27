@@ -39,7 +39,10 @@
     "excludedCommands": ["git push *"],
     "network": { "allowLocalBinding": true },
     "credentials": {
-      "envVars": [{ "name": "JIRA_TOKEN", "mode": "deny" }]
+      "envVars": [
+        { "name": "JIRA_TOKEN", "mode": "deny" },
+        { "name": "DJANGO_SECRET_KEY", "mode": "deny" }
+      ]
     }
   }
 }

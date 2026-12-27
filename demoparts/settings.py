@@ -10,9 +10,12 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+import os
 from pathlib import Path
 
 from oscar.defaults import *  # noqa: F401,F403
+
+from demoparts.secret_key import read_secret_key
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -21,11 +24,11 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-7ll^(y+4osu7tv*2pcxk@ved8-@*blvl4(ebb_7zgoj^ehc$3p'
-
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
+
+# From DJANGO_SECRET_KEY. Without it: a random key while DEBUG is on, else an error.
+SECRET_KEY = read_secret_key(os.environ, DEBUG)
 
 ALLOWED_HOSTS = []
 
