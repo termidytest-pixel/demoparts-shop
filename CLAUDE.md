@@ -44,6 +44,7 @@ Almost all behaviour comes from Oscar; `demoparts/` is a thin layer of settings,
 - **Assistant**: `demoparts/assistant/`, the page "Help me choose" at `/help-me-choose/`. See `docs/decisions/0002-where-the-assistant-lives.md`.
   - Only `model.py` imports `anthropic`; the model, its prices and its settings stand at its top.
   - What the model may ask the shop is in `questions.py`. That code never gets the page request, so nothing about a customer can be sent (R-25).
+  - `builds.py` checks every build that the model suggests and finds the cheapest PC (R-20, R-21). A build that passes ends the message, so the model adds only its one sentence. After three failed tries for one message, the customer reads that we found no build. A build in the conversation keeps the prices it was shown with.
   - A conversation waits in the `assistant` cache, never in the database. The view is not one transaction, so that SQLite is not locked while the model thinks.
   - `model.py` is the AI model; `models.py` holds the database tables.
   - Limit and switch (R-26) are in `limits.py`. Every request to the model needs `reserve()` before it and `settle()` after it. The switch starts as "off"; staff change it at `/dashboard/assistant/`. The shop menu reads it, so every page with that menu needs the migrations. In tests, call `limits.turn(True)` first.

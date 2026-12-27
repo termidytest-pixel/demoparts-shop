@@ -12,8 +12,10 @@ from uuid import uuid4
 from django.core.cache import caches
 
 from demoparts.assistant import limits, model
+from demoparts.assistant.builds import NO_BUILD_TEXT, Build, check_suggestion
 from demoparts.assistant.model import Outcome, Reply
-from demoparts.assistant.questions import QUESTIONS, answer_question
+from demoparts.assistant.questions import (
+    QUESTIONS, SUGGEST_BUILD, answer_question, to_result)
 
 logger = logging.getLogger(__name__)
 store = caches['assistant']
@@ -22,6 +24,7 @@ SESSION_KEY = 'assistant_conversation'
 MAX_MESSAGES = 20
 MAX_CHARACTERS = 500
 SECONDS = 30  # for the whole message, with all its requests
+MAX_TRIES = 3  # suggested builds for one message
 NOT_CORRECT_TEXT = 'We could not write a correct answer. Please ask again.'
 
 INSTRUCTIONS = """\
@@ -38,8 +41,23 @@ limit. You cannot give discounts.
 - For stock, say only "In stock" or "Sold out".
 - If the data does not say something, such as speed or noise, say that you do not \
 know it.
-- You cannot check if parts fit together, and you cannot put parts in the cart. The \
-page "Build your PC" in the menu does both.
+- When the customer wants a PC, suggest it with suggest_build. Choose the parts from \
+find_parts: the same socket for the processor and the motherboard, the same memory \
+type for the memory and the motherboard, a graphics card not longer than the case \
+allows, and a power supply of at least 1.3 times the power of the processor and the \
+graphics card together.
+- Never write a full build in your answer: the customer may see only a build that the \
+shop checked.
+- Give suggest_build the customer's limit exactly as they said it. If the limit looks \
+too low, call suggest_build all the same: the shop then tells the customer what the \
+cheapest PC costs. If they agree to that price without a new amount, that price is \
+their new limit. Never raise a limit yourself.
+- A small PC has the case CASE-0501 or CASE-0502.
+- What an earlier answer says about a build or the fit check can be out of date. When \
+the customer asks again, call suggest_build again.
+- To a question whether single parts fit together, say that you cannot check it, and \
+that the page "Build your PC" in the menu does.
+- You cannot put parts in the cart. The page "Build your PC" does it.
 - Your earlier answers stand in this conversation without their find_parts lookups. \
 The shop removes the lookups after each answer; it does not mean that you skipped \
 them. So do not say that you should have checked, and do not repeat or confirm an \
@@ -59,6 +77,11 @@ class Turn:
     message: str
     answer: str
     is_correct: bool = True
+    build: Build | None = None  # then the answer is its reason
+
+    @property
+    def answer_for_model(self):
+        return self.build.as_words if self.build else self.answer
 
 
 @dataclass
@@ -113,7 +136,7 @@ def add_message(number, message):
             conversation.is_counted = True
         conversation.draft = ''
         store.set(number, conversation)
-        reply = get_reply(conversation.turns, message)
+        reply, build = get_reply(conversation.turns, message)
 
         conversation = store.get(number)  # it can have changed in the meantime
         if conversation is None:
@@ -122,7 +145,7 @@ def add_message(number, message):
             conversation.is_not_available = True
             conversation.draft = conversation.draft or message
         elif reply.outcome is Outcome.WORDS:
-            conversation.turns.append(Turn(message, reply.text))
+            conversation.turns.append(Turn(message, reply.text, build=build))
         else:
             conversation.turns.append(Turn(message, NOT_CORRECT_TEXT, is_correct=False))
         store.set(number, conversation)
@@ -131,7 +154,10 @@ def add_message(number, message):
 
 
 def get_reply(turns, message):
-    """Ask the model, and answer its questions until it has an answer in words."""
+    """Ask the model, and answer its questions until there is an answer.
+
+    Return the reply and the build that the customer sees with it, or None.
+    """
     deadline = monotonic() + SECONDS
     earlier = []
     # Only the words of earlier turns, without the lookups: prices are always read
@@ -141,8 +167,9 @@ def get_reply(turns, message):
         if turn.is_correct:
             earlier += [
                 {'role': 'user', 'content': turn.message},
-                {'role': 'assistant', 'content': turn.answer}]
+                {'role': 'assistant', 'content': turn.answer_for_model}]
     messages = [{'role': 'user', 'content': message}]  # and the lookups for it
+    tries = 0
     while (seconds_left := deadline - monotonic()) > 0:
         # A long conversation loses its oldest messages, only for the model.
         while earlier and model.get_size(
@@ -151,15 +178,30 @@ def get_reply(turns, message):
         day = limits.reserve()
         if day is None:
             logger.error('The daily limit is reached, so a request was not sent.')
-            return Reply(Outcome.NOT_AVAILABLE, cost=Decimal(0))
+            return Reply(Outcome.NOT_AVAILABLE, cost=Decimal(0)), None
         reply = model.ask_model(
             INSTRUCTIONS, earlier + messages, QUESTIONS, seconds_left)
         limits.settle(day, reply.cost)
         if reply.outcome is not Outcome.QUESTIONS:
-            return reply
+            return reply, None
+        results = []
+        for question in reply.questions:
+            if question.name != SUGGEST_BUILD['name']:
+                results.append(answer_question(question))
+                continue
+            # The shop ends the message here, so the model adds no words to a build.
+            result = check_suggestion(question.values)
+            tries += 1
+            if result.build:
+                return Reply(
+                    Outcome.WORDS, reply.cost, text=result.build.reason), result.build
+            if result.text or tries == MAX_TRIES:
+                return Reply(
+                    Outcome.WORDS, reply.cost, text=result.text or NO_BUILD_TEXT), None
+            results.append(to_result(
+                question, {'not_shown_because': result.reasons}, is_error=True))
         messages = messages + [
             {'role': 'assistant', 'content': reply.content},
-            {'role': 'user', 'content': [
-                answer_question(question) for question in reply.questions]}]
+            {'role': 'user', 'content': results}]
     logger.error('The answer to one message took more than %s seconds.', SECONDS)
-    return Reply(Outcome.NOT_AVAILABLE, cost=Decimal(0))
+    return Reply(Outcome.NOT_AVAILABLE, cost=Decimal(0)), None
