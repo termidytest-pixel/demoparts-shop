@@ -61,6 +61,15 @@
                 <p>We do not sell drives and coolers.</p>
             </section>
             <strong>Total: {{ total|currency }}</strong>
+            <form class="put" method="post" action="{% url "basket:put-build" %}">
+                {% csrf_token %}
+                {% for place in places %}
+                    {% if place.part %}<input type="hidden" name="{{ place.kind }}" value="{{ place.part.sku }}">{% endif %}
+                {% endfor %}
+                <input type="hidden" name="place" value="{{ open_place.kind }}">
+                {% if not basket.is_empty %}<p id="replaces">Your cart is not empty. This build will replace the parts in it.</p>{% endif %}
+                <button type="submit"{% if not basket.is_empty %} aria-describedby="replaces"{% endif %}{% if not has_parts %} disabled{% endif %}>Put the build in the cart</button>
+            </form>
         </div>
     </div>
 </div>
