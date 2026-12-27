@@ -24,6 +24,11 @@ R02_TEXT = (
     'The memory does not fit the motherboard: Corsair VENGEANCE LPX 16GB (2 x 8GB) '
     'DDR4 3200MHz C16 is DDR4, ASUS PRIME B760M-A AX takes DDR5.')
 R02_START = 'The memory does not fit the motherboard'
+R04_TEXT = (
+    'The power supply is too weak: AMD Ryzen 9 7900X (170 W) and ASUS TUF Gaming '
+    'GeForce RTX 5080 16GB GDDR7 OC Edition (360 W) need 530 W together, 689 W with '
+    'the 30% reserve. Corsair CX Series CX650 gives 650 W.')
+R04_START = 'The power supply is too weak'
 R11_TEXT = 'You cannot check out yet: some parts do not fit.'
 
 

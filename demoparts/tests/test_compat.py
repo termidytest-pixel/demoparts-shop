@@ -1,8 +1,14 @@
+from dataclasses import replace
+
 from django.test import SimpleTestCase
 
 from demoparts.compat import Part, check_build
 
-CPU_0101 = Part('processor', 'Intel Core i5-12400F processor', data={'socket': 'LGA1700'})
+CPU_0101 = Part(
+    'processor', 'Intel Core i5-12400F processor',
+    data={'socket': 'LGA1700', 'power_w': 117})
+CPU_0102 = Part(
+    'processor', 'AMD Ryzen 9 7900X', data={'socket': 'AM5', 'power_w': 170})
 CPU_0103 = Part('processor', 'AMD Ryzen 5 7600', data={'socket': 'AM5'})
 MB_0201 = Part(
     'motherboard', 'ASUS PRIME B760M-A AX',
@@ -19,6 +25,13 @@ RAM_0301 = Part(
 RAM_0302 = Part(
     'memory', 'Corsair VENGEANCE LPX 16GB (2 x 8GB) DDR4 3200MHz C16',
     data={'memory_type': 'DDR4'})
+GPU_0401 = Part(
+    'graphics-card', 'ASUS TUF Gaming GeForce RTX 5080 16GB GDDR7 OC Edition',
+    data={'power_w': 360})
+GPU_0402 = Part(
+    'graphics-card', "Intel Arc B580 graphics (Intel's own card)",
+    data={'power_w': 190})
+PSU_0601 = Part('power-supply', 'Corsair CX Series CX650', data={'power_w': 650})
 
 
 class ProcessorFitsMotherboardTests(SimpleTestCase):
@@ -68,6 +81,55 @@ class MemoryFitsMotherboardTests(SimpleTestCase):
                 # The other parts are still checked.
                 self.assertEqual(
                     len(check_build([RAM_0302, unknown_memory, unknown_board, MB_0201])), 1)
+
+
+class PowerSupplyIsStrongEnoughTests(SimpleTestCase):
+    def test_r04_power_supply_is_strong_enough(self):
+        self.assertEqual(check_build([CPU_0101, GPU_0402, PSU_0601]), [])
+
+    def test_r04_power_supply_is_too_weak(self):
+        [problem] = check_build([CPU_0102, GPU_0401, PSU_0601])
+        self.assertEqual(problem.rule, 'R-04')
+        self.assertEqual(
+            problem.text,
+            'The power supply is too weak: AMD Ryzen 9 7900X (170 W) and ASUS TUF '
+            'Gaming GeForce RTX 5080 16GB GDDR7 OC Edition (360 W) need 530 W '
+            'together, 689 W with the 30% reserve. Corsair CX Series CX650 gives 650 W.')
+        self.assertEqual(problem.parts, (CPU_0102, GPU_0401, PSU_0601))
+        self.assertTrue(problem.stops_order)
+
+    def test_r04_exactly_the_reserve_is_enough(self):
+        at_limit = replace(GPU_0401, data={'power_w': 330})
+        self.assertEqual(check_build([CPU_0102, at_limit, PSU_0601]), [])
+        over_limit = replace(GPU_0401, data={'power_w': 331})
+        [problem] = check_build([CPU_0102, over_limit, PSU_0601])
+        self.assertIn('(331 W) need 501 W together, 652 W with', problem.text)
+
+    def test_r04_needs_all_three_parts(self):
+        weak = [CPU_0102, GPU_0401, PSU_0601]
+        for missing in weak:
+            with self.subTest(missing=missing.kind):
+                self.assertEqual(
+                    check_build([part for part in weak if part != missing]), [])
+
+    def test_r04_unknown_power_is_not_an_error(self):
+        weak = [CPU_0102, GPU_0401, PSU_0601]
+        for part in weak:
+            for data in ({}, {'power_w': None}):
+                with self.subTest(kind=part.kind, data=data):
+                    unknown = Part(part.kind, 'Unknown part', data=data)
+                    others = [other for other in weak if other != part]
+                    self.assertEqual(check_build([unknown, *others]), [])
+                    # The other parts are still checked.
+                    self.assertEqual(len(check_build([unknown, *weak])), 1)
+
+    def test_r04_power_of_two_graphics_cards_is_not_added_up(self):
+        # 170 + 190 W is fine. With both cards added up it would not be.
+        second = replace(GPU_0402, name='Second card')
+        self.assertEqual(check_build([CPU_0102, GPU_0402, second, PSU_0601]), [])
+        # Only the card that needs too much is named.
+        [problem] = check_build([CPU_0102, GPU_0402, GPU_0401, PSU_0601])
+        self.assertEqual(problem.parts, (CPU_0102, GPU_0401, PSU_0601))
 
 
 class SeveralProblemsTests(SimpleTestCase):

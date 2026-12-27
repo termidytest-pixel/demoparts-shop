@@ -11,6 +11,8 @@ from dataclasses import dataclass, field
 PROCESSOR = 'processor'
 MOTHERBOARD = 'motherboard'
 MEMORY = 'memory'
+GRAPHICS_CARD = 'graphics-card'
+POWER_SUPPLY = 'power-supply'
 
 
 @dataclass(frozen=True)
@@ -37,6 +39,7 @@ def check_build(parts):
     return [
         *check_processor_fits_motherboard(parts),
         *check_memory_fits_motherboard(parts),
+        *check_power_supply_is_strong_enough(parts),
     ]
 
 
@@ -79,6 +82,39 @@ def check_memory_fits_motherboard(parts):
                 parts=(memory, motherboard),
                 stops_order=True,
             ))
+    return problems
+
+
+def check_power_supply_is_strong_enough(parts):
+    """R-04: it gives at least 1.3 times what the processor and the card need.
+
+    Two parts of one kind are checked one by one: power is not added up (R-12).
+    """
+    problems = []
+    for processor in of_kind(parts, PROCESSOR):
+        for card in of_kind(parts, GRAPHICS_CARD):
+            for supply in of_kind(parts, POWER_SUPPLY):
+                processor_w = processor.data.get('power_w')
+                card_w = card.data.get('power_w')
+                gives = supply.data.get('power_w')
+                if processor_w is None or card_w is None or gives is None:
+                    continue
+                together = processor_w + card_w
+                # Whole numbers only: 1.3 as a float is not exact at the limit.
+                if gives * 10 >= together * 13:
+                    continue
+                with_reserve = (together * 13 + 9) // 10  # rounded up
+                problems.append(Problem(
+                    rule='R-04',
+                    text=(
+                        'The power supply is too weak: '
+                        f'{processor.name} ({processor_w} W) and '
+                        f'{card.name} ({card_w} W) need {together} W together, '
+                        f'{with_reserve} W with the 30% reserve. '
+                        f'{supply.name} gives {gives} W.'),
+                    parts=(processor, card, supply),
+                    stops_order=True,
+                ))
     return problems
 
 
