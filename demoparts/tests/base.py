@@ -44,6 +44,7 @@ R05_TEXT = (
 R05_START = 'We cannot check this'
 R11_TEXT = 'You cannot check out yet: some parts do not fit.'
 R12_START = 'One cart is one PC'
+R13_TEXT = 'You pay in cash when the parcel arrives.'
 
 
 def r12_text(count_and_kind):

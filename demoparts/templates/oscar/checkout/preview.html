@@ -1,0 +1,14 @@
+{% extends "oscar/checkout/preview.html" %}
+{% load i18n %}
+
+{# No "Change" link: there is no other way to pay. #}
+{% block payment_method %}
+    <div class="col-sm-6">
+        <div class="sub-header">
+            <h2>{% trans "Payment" %}</h2>
+        </div>
+        <div class="card card-body bg-light">
+            {% include "oscar/checkout/partials/cash_payment.html" %}
+        </div>
+    </div>
+{% endblock %}

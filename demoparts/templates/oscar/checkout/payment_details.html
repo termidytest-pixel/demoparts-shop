@@ -1,0 +1,9 @@
+{% extends "oscar/checkout/payment_details.html" %}
+{% load i18n %}
+
+{% block checkout_title %}{% trans "Payment" %}{% endblock %}
+
+{% block payment_details_content %}
+    {% include "oscar/checkout/partials/cash_payment.html" %}
+    <a id="view_preview" href="{% url 'checkout:preview' %}" class="btn btn-primary btn-lg">{% trans "Continue" %}</a>
+{% endblock %}
