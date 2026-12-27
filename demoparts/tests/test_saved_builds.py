@@ -1,20 +1,26 @@
 import re
 from decimal import Decimal
 from html import unescape
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.urls import reverse
+from oscar.core.loading import get_model
 
 from demoparts.build.parts import PLACES, build_address
 from demoparts.compat import PROCESSOR
 from demoparts.saved_builds.models import SavedBuild
 from demoparts.tests.base import (
-    GOOD_BUILD, R01_TEXT, Product, ShopTestCase, StockRecord)
+    GOOD_BUILD, R01_TEXT, Order, Product, ShopTestCase, StockRecord)
+
+ConditionalOffer = get_model('offer', 'ConditionalOffer')
 
 QUESTION = 'You already have a build with this name. Do you want to replace it?'
 SIGN_IN_TEXT = 'Sign in to save this build'
 B760_NAME = 'ASUS PRIME B760M-A AX'
 B580_NAME = "Intel Arc B580 graphics (Intel's own card)"
+OFFER = '5% off for a full set'
+LOWER_START = 'With 5% off for a full set'
 
 
 class SavedBuildTests(ShopTestCase):
@@ -49,16 +55,25 @@ class SavedBuildTests(ShopTestCase):
         self.assertIn('Replace', body)
         return self.client.post(action, data, follow=True)
 
-    def list(self):
-        """[(name, total, address to open, address to delete), ...]"""
+    def rows(self):
+        """[(name, total, line with the lower price, open, delete), ...]"""
         page = self.client.get(reverse('saved_builds:list'))
         self.assertEqual(page.status_code, 200)
         return [
-            (unescape(name), total, href, delete)
-            for href, name, total, delete in re.findall(
-                r'<td[^>]*><a href="([^"]*)">([^<]*)</a></td>\s*<td>([^<]*)</td>'
+            (unescape(name), total, lower, href, delete)
+            for href, name, total, lower, delete in re.findall(
+                r'<td[^>]*><a href="([^"]*)">([^<]*)</a></td>'
+                r'\s*<td>\s*([^<]*?)\s*(?:<p[^>]*>([^<]*)</p>\s*)?</td>'
                 r'\s*<td>\s*<form method="post" action="([^"]*)">',
                 page.content.decode())]
+
+    def list(self):
+        """[(name, total, address to open, address to delete), ...]"""
+        return [(name, total, href, delete) for name, total, _, href, delete in self.rows()]
+
+    def prices(self):
+        """[(name, total, line with the lower price or ''), ...]"""
+        return [row[:3] for row in self.rows()]
 
     def totals(self):
         return [(name, total) for name, total, _, _ in self.list()]
@@ -306,3 +321,120 @@ class SavedBuildTests(ShopTestCase):
             f"{reverse('customer:login')}?next={open_address}")
         self.client.post(delete_address)
         self.assertTrue(SavedBuild.objects.exists())
+
+    # One price on every page
+
+    def test_r33_list_shows_the_lower_price(self):
+        self.sign_in()
+        self.save('Games', *GOOD_BUILD)
+        self.assertEqual(
+            self.prices(), [('Games', '$972.96', f'{LOWER_START}: $924.31')])
+
+    def assert_only_total(self, name, total):
+        """The list and the build page show this total and no lower price."""
+        self.assertEqual(self.prices(), [(name, total, '')])
+        page = self.open(name)
+        self.assert_total(page, total)
+        self.assertNotContains(page, LOWER_START)
+
+    def test_r33_no_lower_price_for_parts_that_do_not_fit(self):
+        self.sign_in()
+        self.save('Games', *(
+            'MB-0202' if sku == 'MB-0201' else sku for sku in GOOD_BUILD))
+        total = sum(StockRecord.objects.filter(partner_sku__in=(
+            'MB-0202', *GOOD_BUILD)).exclude(
+                partner_sku='MB-0201').values_list('price', flat=True))
+        self.assert_only_total('Games', f'${total}')
+
+    def test_r33_no_lower_price_when_data_is_missing(self):
+        self.sign_in()
+        self.save('Games', *GOOD_BUILD)
+        self.clear_value('CASE-0502', 'max_gpu_length_mm')
+        self.assert_only_total('Games', '$972.96')
+
+    def test_r33_no_lower_price_with_a_part_we_no_longer_sell(self):
+        self.sign_in()
+        self.save('Games', *GOOD_BUILD)
+        Product.objects.filter(upc='GPU-0402').update(is_public=False)
+        self.assert_only_total('Games', '$723.96')
+
+    def test_r33_no_lower_price_when_the_check_is_broken(self):
+        self.sign_in()
+        self.save('Games', *GOOD_BUILD)
+        with self.broken_check():
+            self.assert_only_total('Games', '$972.96')
+        self.assertEqual(
+            self.prices(), [('Games', '$972.96', f'{LOWER_START}: $924.31')])
+
+    def test_r33_fit_is_asked_only_for_six_parts(self):
+        self.sign_in()
+        self.save('Five', *GOOD_BUILD[:-1])
+        self.save('Six', *GOOD_BUILD)
+        with mock.patch(
+                'demoparts.apps.basket.fit.check_build', return_value=[]) as check:
+            self.assertEqual([lower for _, _, lower in self.prices()], [
+                '', f'{LOWER_START}: $924.31'])
+        self.assertEqual([len(call.args[0]) for call in check.call_args_list], [6])
+
+    def assert_three_amounts(self, page):
+        """The price before the discount, the discount and the price to pay."""
+        for text in ('$982.96', OFFER, '$49.15', '$933.81'):
+            self.assertContains(page, text)
+
+    def check_every_page(self, guest):
+        if not guest:
+            self.sign_in()
+            self.save('Games', *GOOD_BUILD)
+        self.set_price('GPU-0402', '259.00')
+
+        # 1 and 2: the list and the build page. A guest has no list.
+        if guest:
+            page = self.client.get(self.build_url(*GOOD_BUILD))
+        else:
+            self.assertEqual(
+                self.prices(), [('Games', '$982.96', f'{LOWER_START}: $933.81')])
+            page = self.open('Games')
+        self.assert_total(page, '$982.96')
+        self.assertContains(page, f'{LOWER_START}: $933.81', count=1)
+
+        # 3: the cart.
+        self.put_build(*GOOD_BUILD)
+        self.assert_three_amounts(self.cart())
+
+        # 4: the last page before "Place order", the confirmation, the order.
+        self.open_checkout(guest)
+        self.assert_three_amounts(self.client.get(reverse('checkout:preview')))
+        confirmation = self.place_order()
+        self.assertRedirects(confirmation, reverse('checkout:thank-you'))
+        self.assert_three_amounts(confirmation)
+        order = Order.objects.get()
+        self.assertEqual(order.user is None, guest)
+        self.assertEqual(order.total_incl_tax, Decimal('933.81'))
+        if guest:
+            key = {'order_number': order.number, 'hash': order.verification_hash()}
+            address = reverse('customer:anon-order', kwargs=key)
+            self.assertContains(confirmation, address)
+            # A guest opens the order with the email address of the order.
+            self.assertRedirects(self.client.post(
+                reverse('customer:anon-order-form', kwargs=key),
+                {'email': 'guest@example.com'}), address)
+        else:
+            address = reverse('customer:order', kwargs={'order_number': order.number})
+            self.assert_three_amounts(self.client.get(address))
+
+        # 5: without the offer, only the placed order keeps the lower price.
+        offer = ConditionalOffer.objects.get(name=OFFER)
+        self.staff_browser().post(
+            reverse('dashboard:offer-detail', kwargs={'pk': offer.pk}), {'suspend': ''})
+        if not guest:
+            self.assertEqual(self.prices(), [('Games', '$982.96', '')])
+        page = self.client.get(self.build_url(*GOOD_BUILD))
+        self.assert_total(page, '$982.96')
+        self.assertNotContains(page, '5% off')
+        self.assertContains(self.client.get(address), '$933.81')
+
+    def test_r33_one_price_on_every_page_as_guest(self):
+        self.check_every_page(guest=True)
+
+    def test_r33_one_price_on_every_page_signed_in(self):
+        self.check_every_page(guest=False)

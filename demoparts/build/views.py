@@ -10,7 +10,7 @@ from demoparts.build.parts import (
     PLACES, build_address, get_open_kind, get_parts, get_total)
 from demoparts.compat import (
     CASE, GRAPHICS_CARD, MEMORY, MOTHERBOARD, POWER_SUPPLY, PROCESSOR)
-from demoparts.discount.full_set import get_discount, is_offer_on
+from demoparts.discount.full_set import get_full_set_price
 
 # Where a text stands in the drawing (R-15). The template places the spots.
 SPOT_OF_RULE = {
@@ -89,13 +89,6 @@ class BuildView(TemplateView):
         for kind, place in places.items():
             place['is_wrong'] = kind in wrong_kinds
 
-        prices = [part.price for part in chosen.values()]
-        total = get_total(prices)
-        # The fit answer is already here, so the discount does not ask again (R-31).
-        is_full_set = len(chosen) == len(PLACES) and not fit_problems
-        full_set_price = (
-            total - get_discount(prices) if is_full_set and is_offer_on() else None)
-
         return super().get_context_data(
             places=places.values(),
             has_parts=bool(chosen),
@@ -114,6 +107,7 @@ class BuildView(TemplateView):
                 }
                 for sku, part in parts[open_kind].items()],
             missing=[name for kind, name in PLACES.items() if kind not in chosen],
-            total=total,
-            full_set_price=full_set_price,
+            total=get_total(part.price for part in chosen.values()),
+            # The fit answer is already here, so the discount does not ask again (R-31).
+            full_set_price=get_full_set_price(chosen, fit_problems),
             **kwargs)
