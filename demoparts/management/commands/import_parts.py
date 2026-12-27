@@ -6,7 +6,7 @@ The search index is updated at the end.
 """
 import csv
 import re
-from decimal import Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from pathlib import Path
 
 from django.conf import settings
@@ -61,6 +61,44 @@ TECHNICAL_COLUMNS = (
     'socket', 'memory_type', 'length_mm', 'max_gpu_length_mm', 'power_w',
     'form_factor', 'fits_boards',
 )
+# The columns in the unit of the column "unit". The shop stores whole millimetres.
+# The rounding never makes a part fit that does not: a part gets no shorter, and
+# the room in a case no larger.
+LENGTH_COLUMNS = {'length_mm': ROUND_CEILING, 'max_gpu_length_mm': ROUND_FLOOR}
+MILLIMETRES = {'mm': Decimal(1), 'in': Decimal('25.4')}
+KNOWN_COLUMNS = {
+    'sku', 'category', 'maker', 'product_name', *TECHNICAL_COLUMNS, 'price_usd',
+    'unit',
+    # Only for people who read the file: the shop does not store these.
+    'price_kind', 'source_url', 'read_on',
+}
+
+
+def check_columns(columns, rows):
+    """Never drop a column silently: it can change what the others mean."""
+    unknown = [column for column in columns if column and column not in KNOWN_COLUMNS]
+    if unknown:
+        raise CommandError(
+            f"Unknown column: {', '.join(unknown)}. Nothing was imported.")
+    for row in rows:
+        # DictReader puts the values after the last heading under None.
+        if row.get('') or any(row.get(None, ())):
+            raise CommandError(
+                f"{row['sku']}: a value has no column heading. Nothing was imported.")
+
+
+def to_millimetres(row, column):
+    """Read a length in the unit of its row; a file without units is in mm."""
+    unit = row.get('unit', 'mm')
+    if unit not in MILLIMETRES:
+        raise CommandError(
+            f"{row['sku']}: {column} has the unit {unit!r}, not mm or in")
+    try:
+        length = Decimal(row[column]) * MILLIMETRES[unit]
+        return int(length.to_integral_value(LENGTH_COLUMNS[column]))
+    except (ArithmeticError, ValueError):
+        raise CommandError(
+            f"{row['sku']}: {column} is not a number: {row[column]!r}") from None
 
 
 def full_name(maker, name):
@@ -102,7 +140,9 @@ class Command(BaseCommand):
 
     def handle(self, *args, path, **options):
         with path.open(newline='', encoding='utf-8-sig') as f:
-            rows = list(csv.DictReader(f))
+            reader = csv.DictReader(f)
+            rows = list(reader)
+        check_columns(reader.fieldnames or (), rows)
 
         created_count = 0
         changes = []
@@ -175,7 +215,9 @@ class Command(BaseCommand):
         new = {'kind': type_slug, 'title': title}
         for code, _, kind in attributes:
             value = row[code] or None
-            if value and kind == 'integer':
+            if value and code in LENGTH_COLUMNS:
+                value = to_millimetres(row, code)
+            elif value and kind == 'integer':
                 value = int(value)
             setattr(product.attr, code, value)
             new[code] = value

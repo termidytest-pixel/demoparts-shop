@@ -1,5 +1,6 @@
 import csv
 import tempfile
+from decimal import Decimal
 from io import StringIO
 from pathlib import Path
 
@@ -8,7 +9,7 @@ from django.core.management import CommandError, call_command
 from django.urls import reverse
 
 from demoparts.tests.base import (
-    Category, Product, ProductClass, ShopTestCase, StockRecord)
+    SUPPLIER_LIST, Category, Product, ProductClass, ShopTestCase, StockRecord)
 
 SIX_KINDS = [
     'processor', 'motherboard', 'memory', 'graphics-card', 'case', 'power-supply']
@@ -104,7 +105,7 @@ class ImportCategoryTests(ShopTestCase):
         self.assertNotIn('looks like a copy', output)
 
 
-class ImportLogTests(ShopTestCase):
+class ChangedImportTestCase(ShopTestCase):
     def import_changed(self, change):
         """Import a changed copy of the parts and return the log lines."""
         with (settings.BASE_DIR / 'data' / 'parts.csv').open(
@@ -124,6 +125,8 @@ class ImportLogTests(ShopTestCase):
                     self.error = error
         return lines
 
+
+class ImportLogTests(ChangedImportTestCase):
     def test_r00_import_logs_changed_values(self):
         old_price = StockRecord.objects.get(partner_sku='MB-0201').price
 
@@ -162,3 +165,58 @@ class ImportLogTests(ShopTestCase):
             rows['PSU-0601']['category'] = 'cable'
         self.assertEqual(self.import_changed(change), [])
         self.assertIn('unknown category', str(self.error))
+
+
+class ImportUnitTests(ChangedImportTestCase):
+    def test_r03_supplier_list_in_inches_is_stored_in_millimetres(self):
+        self.import_parts(SUPPLIER_LIST)
+        for sku, length in (('CASE-0503', 406), ('CASE-0504', 430)):
+            case = Product.objects.get(upc=sku)
+            self.assertEqual(case.attr.max_gpu_length_mm, length, sku)
+
+    def test_r03_inches_never_round_to_a_better_fit(self):
+        def change(rows):
+            for row in rows.values():
+                row['unit'] = 'mm'
+            # 13.7 in is 347.98 mm.
+            rows['CASE-0501'].update(max_gpu_length_mm='13.7', unit='in')
+            rows['GPU-0402'].update(length_mm='13.7', unit='in')
+        self.assertCountEqual(self.import_changed(change), [
+            'part=CASE-0501 value=max_gpu_length_mm old=338 new=347 '
+            'file="new parts.csv"',
+            'part=GPU-0402 value=length_mm old=272 new=348 file="new parts.csv"'])
+
+    def test_r03_unknown_or_missing_unit_stops_the_import(self):
+        for unit in ('cm', ''):
+            with self.subTest(unit=unit):
+                def change(rows):
+                    for row in rows.values():
+                        row['unit'] = 'mm'
+                    rows['CPU-0101']['price_usd'] = '1.50'
+                    rows['CASE-0503']['unit'] = unit
+                self.assertEqual(self.import_changed(change), [])
+                self.assertEqual(
+                    str(self.error),
+                    f'CASE-0503: max_gpu_length_mm has the unit {unit!r}, not mm or in')
+                self.assert_price_is_unchanged()
+
+    def test_r00_unknown_column_stops_the_import_and_is_named(self):
+        def change(rows):
+            rows['CPU-0101'].update(price_usd='1.50', colour='black')
+        self.assertEqual(self.import_changed(change), [])
+        self.assertEqual(
+            str(self.error), 'Unknown column: colour. Nothing was imported.')
+        self.assert_price_is_unchanged()
+
+    def test_r00_value_without_a_heading_stops_the_import(self):
+        def change(rows):
+            rows['CPU-0101'].update({'price_usd': '1.50', '': 'black'})
+        self.assertEqual(self.import_changed(change), [])
+        self.assertEqual(
+            str(self.error),
+            'CPU-0101: a value has no column heading. Nothing was imported.')
+        self.assert_price_is_unchanged()
+
+    def assert_price_is_unchanged(self):
+        price = StockRecord.objects.get(partner_sku='CPU-0101').price
+        self.assertEqual(price, Decimal('194.00'))

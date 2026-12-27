@@ -25,6 +25,7 @@ StockRecord = get_model('partner', 'StockRecord')
 
 GOOD_BUILD = ('CPU-0101', 'MB-0201', 'RAM-0301', 'GPU-0402', 'CASE-0502', 'PSU-0601')
 CABLE = 'CABLE-0001'
+SUPPLIER_LIST = settings.BASE_DIR / 'data' / 'supplier-update.csv'
 
 R01_TEXT = (
     'The processor does not fit the motherboard: Intel Core i5-12400F processor '
@@ -109,10 +110,10 @@ class ShopTestCase(TestCase):
             is_shipping_country=True)
 
     @staticmethod
-    def import_parts():
-        """Import the real parts and return what the command prints."""
+    def import_parts(*path):
+        """Import the real parts, or another file, and return what the command prints."""
         output = StringIO()
-        call_command('import_parts', verbosity=0, stdout=output)
+        call_command('import_parts', *path, verbosity=0, stdout=output)
         return output.getvalue()
 
     @contextmanager
