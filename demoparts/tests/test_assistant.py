@@ -1,4 +1,5 @@
 import json
+import re
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from threading import Event
@@ -22,6 +23,7 @@ from demoparts.assistant.questions import answer_question
 from demoparts.build.parts import PLACES
 from demoparts.tests.base import (
     GOOD_BUILD, R01_TEXT, R05_TEXT, R17_TEXT, Product, ShopTestCase, StockRecord)
+from demoparts.tests.test_build import REFUSED, REPLACE_TEXT, Links, PutForm
 
 ASK_TEXT = 'Tell us what the PC is for and how much you want to spend.'
 PRIVACY_TEXT = (
@@ -486,6 +488,188 @@ class AssistantPageTests(ShopTestCase):
     def test_page_is_not_one_transaction(self):
         view = resolve(reverse('assistant')).func
         self.assertEqual(view._non_atomic_requests, {'default'})
+
+
+@override_settings(DEMOPARTS_ANTHROPIC_API_KEY='a-false-key')
+class ShownBuildTests(ShopTestCase):
+    """The button and the link under a build (R-23), with a false ask_model."""
+
+    def setUp(self):
+        limits.turn(True)
+        patcher = mock.patch('demoparts.assistant.model.ask_model')
+        self.ask_model = patcher.start()
+        self.ask_model.return_value = suggest_build()
+        self.addCleanup(patcher.stop)
+
+    def page(self):
+        return self.client.get(reverse('assistant'))
+
+    def write(self, message='A PC for photos'):
+        return self.client.post(
+            reverse('assistant'), {'message': message}, follow=True)
+
+    def click(self, page, number=0):
+        """Click "Yes, put it in the cart" under one of the builds on this page."""
+        forms = re.findall(
+            r'<form class="put".*?</form>', page.content.decode(), re.S)
+        self.assertGreater(len(forms), number, 'The build has no button.')
+        self.assertRegex(forms[number], r'<button[^>]*>Yes, put it in the cart</button>')
+        form = PutForm(forms[number])
+        self.assertFalse(form.disabled)
+        return self.client.post(form.action, form.data, follow=True)
+
+    def change_links(self, page):
+        return [
+            href for href, _, text in Links(page.content.decode()).links
+            if text == 'Change this build']
+
+    def assert_cart(self, *skus):
+        """The cart has one of each of these parts, and nothing else."""
+        self.assertCountEqual(
+            [(form.instance.product.upc, form.instance.quantity)
+             for form in self.cart().context['formset'].forms],
+            [(sku, 1) for sku in skus])
+
+    def assert_chosen(self, page, *skus):
+        """These parts are chosen on the build page."""
+        self.assertEqual(
+            [place['part'].sku for place in page.context['places']], list(skus))
+
+    def test_r23_click_replaces_the_cart_as_guest(self):
+        self.check_that_the_click_replaces_the_cart()
+
+    def test_r23_click_replaces_the_cart_signed_in(self):
+        self.sign_in()
+        self.check_that_the_click_replaces_the_cart()
+
+    def check_that_the_click_replaces_the_cart(self):
+        self.add('CPU-0103')
+        page = self.write()
+        self.assert_cart('CPU-0103')
+        self.assertContains(page, REPLACE_TEXT, count=1)
+        self.assertRedirects(self.click(page), reverse('basket:summary'))
+        self.assert_cart(*GOOD_BUILD)
+
+    def test_r23_empty_cart_has_no_replace_text(self):
+        page = self.write()
+        self.assertNotContains(page, REPLACE_TEXT)
+        self.click(page)
+        self.assert_cart(*GOOD_BUILD)
+
+    def test_r23_part_sold_out_before_the_click_as_guest(self):
+        self.check_part_sold_out_before_the_click()
+
+    def test_r23_part_sold_out_before_the_click_signed_in(self):
+        self.sign_in()
+        self.check_part_sold_out_before_the_click()
+
+    def check_part_sold_out_before_the_click(self):
+        self.add('CPU-0103')
+        page = self.write()
+        StockRecord.objects.filter(partner_sku='MB-0201').update(num_in_stock=0)
+        response = self.click(page)
+        self.assertContains(
+            response, REFUSED.format('ASUS PRIME B760M-A AX is sold out'), count=1)
+        self.assert_chosen(response, *GOOD_BUILD)
+        self.assert_cart('CPU-0103')
+        self.assertContains(self.page(), 'Total: $972.96')  # the conversation stays
+
+    def test_r23_part_no_longer_sold_before_the_click(self):
+        self.add('CPU-0103')
+        page = self.write()
+        Product.objects.filter(upc='MB-0201').update(is_public=False)
+        self.assertContains(
+            self.click(page), REFUSED.format('we no longer sell one of the parts'),
+            count=1)
+        self.assert_cart('CPU-0103')
+
+    def test_r23_change_this_build_opens_the_build_page(self):
+        self.add('CPU-0103')
+        [address] = self.change_links(self.write())
+        response = self.client.get(address)
+        self.assertContains(response, '<h1>Build your PC</h1>', html=True)
+        self.assert_chosen(response, *GOOD_BUILD)
+        self.assert_cart('CPU-0103')
+
+    def test_r23_each_build_has_its_own_button(self):
+        self.write()
+        self.ask_model.return_value = suggest_build(CHEAPEST_BUILD)
+        page = self.write('A cheaper one')
+        for number, skus in enumerate((GOOD_BUILD, CHEAPEST_BUILD)):
+            with self.subTest(number=number):
+                self.click(page, number)
+                self.assert_cart(*skus)
+                self.assert_chosen(
+                    self.client.get(self.change_links(page)[number]), *skus)
+        # The cart is not empty now: the text is next to both, each with its own id.
+        page = self.page()
+        self.assertContains(page, REPLACE_TEXT, count=2)
+        ids = re.findall(r'<p id="([^"]+)">Your cart', page.content.decode())
+        self.assertEqual(len(set(ids)), 2)
+        for name in ids:
+            self.assertContains(page, f'aria-describedby="{name}"', count=1)
+
+    def test_r23_only_a_build_has_the_button(self):
+        self.ask_model.return_value = words('Good choice.')
+        page = self.write()
+        self.assertNotContains(page, 'Yes, put it in the cart')
+        self.assertEqual(self.change_links(page), [])
+
+    def test_r23_full_conversation_keeps_the_button(self):
+        self.write()
+        self.ask_model.return_value = words('Good choice.')
+        for number in range(2, 21):
+            page = self.write(f'Message {number}')
+        self.assertContains(page, FULL_TEXT)
+        self.assertEqual(len(self.change_links(page)), 1)
+        self.click(page)
+        self.assert_cart(*GOOD_BUILD)
+
+    def test_r26_shown_build_goes_in_the_cart_when_closed_as_guest(self):
+        self.check_shown_build_when_closed()
+
+    def test_r26_shown_build_goes_in_the_cart_when_closed_signed_in(self):
+        self.sign_in()
+        self.check_shown_build_when_closed()
+
+    def check_shown_build_when_closed(self):
+        def reach_the_limit():
+            DailyUse.objects.update_or_create(
+                day=limits.get_today(), defaults={'nanodollars': 1_000_000_000})
+            return self.page()
+
+        def switch_off():
+            limits.turn(False)
+            return self.page()
+
+        def answer_late():
+            may_answer = Event()
+            self.addCleanup(may_answer.set)
+            self.ask_model.side_effect = REAL_ASK_MODEL
+            with (mock.patch.object(model, 'send', lambda *args: may_answer.wait(10)),
+                  mock.patch.object(conversations, 'SECONDS', 0.2),
+                  self.assertLogs(model.logger, 'ERROR')):
+                return self.write('A smaller one')
+
+        for close in (reach_the_limit, switch_off, answer_late):
+            with self.subTest(close.__name__):
+                self.client.post(reverse('assistant-start-again'))
+                DailyUse.objects.all().delete()
+                limits.turn(True)
+                self.write()
+                self.add('CPU-0103')
+                page = close()
+                self.assertContains(page, NOT_AVAILABLE_HTML)
+                self.assertNotContains(page, FIELD)
+                self.assertEqual(len(self.change_links(page)), 1)
+                self.click(page)
+                self.assert_cart(*GOOD_BUILD)
+
+    def test_r23_model_knows_the_button(self):
+        # Or it says that only the page "Build your PC" fills the cart.
+        self.write()
+        self.assertIn(
+            '"Yes, put it in the cart"', self.ask_model.call_args.args[0])
 
 
 class CheckSuggestionTests(ShopTestCase):

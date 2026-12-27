@@ -30,6 +30,16 @@
                                 </ul>
                                 <p class="build-total">Total: {{ turn.build.total|currency }}</p>
                                 <p class="soft">We do not sell drives and coolers.</p>
+                                {# Neither needs the model, so both stay when the assistant is closed (R-26). #}
+                                <form class="put" method="post" action="{% url "basket:put-build" %}">
+                                    {% csrf_token %}
+                                    {% for part in turn.build.parts %}
+                                        <input type="hidden" name="{{ part.kind }}" value="{{ part.sku }}">
+                                    {% endfor %}
+                                    {% if not basket.is_empty %}<p id="replaces-{{ forloop.counter }}">Your cart is not empty. This build will replace the parts in it.</p>{% endif %}
+                                    <button type="submit"{% if not basket.is_empty %} aria-describedby="replaces-{{ forloop.counter }}"{% endif %}>Yes, put it in the cart</button>
+                                    <a href="{{ turn.build.address }}">Change this build</a>
+                                </form>
                             {% endif %}
                         </div>
                     </li>
