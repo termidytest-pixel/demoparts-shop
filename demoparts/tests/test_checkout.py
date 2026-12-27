@@ -412,7 +412,7 @@ class CheckoutLogTests(ShopTestCase):
         self.assertRegex(order, r'^order=\d{6}$')
         self.assertEqual(lines, [
             f'{order} where={where} rule=R-01 result=blocked parts=CPU-0101,MB-0202 '
-            'reason="processor LGA1700 != motherboard AM5"'
+            'cart=CPU-0101,MB-0202 reason="processor LGA1700 != motherboard AM5"'
             for where in ('checkout', 'cart')])
 
     def test_r00_blocked_place_order_is_logged_as_guest(self):
@@ -430,9 +430,7 @@ class CheckoutLogTests(ShopTestCase):
             self.place_order()
         order = Order.objects.get()
         parts = 'parts=CPU-0101,MB-0201'
-        self.assertEqual(lines, [
-            f'order={order.number} where=checkout rule=- result=ok {parts} '
-            'reason="no problem found"'])
+        self.assertEqual(lines, [])  # open_checkout() already wrote the "ok" line
         # The order line waits until the database has saved the order.
         with self.new_log_lines() as lines:
             for callback in callbacks:
@@ -447,6 +445,67 @@ class CheckoutLogTests(ShopTestCase):
     def test_r00_order_is_logged_signed_in(self):
         self.sign_in()
         self.assert_order_is_logged(guest=False)
+
+    @staticmethod
+    def results(lines):
+        """The rule and the result of each line of the checkout."""
+        return [
+            ' '.join(line.split()[2:4]) for line in lines if ' where=checkout ' in line]
+
+    def assert_ok_is_logged_once(self, guest):
+        with self.new_log_lines() as lines:
+            self.add(*GOOD_BUILD)
+            self.open_checkout(guest)
+            with self.captureOnCommitCallbacks(execute=True):
+                self.place_order()
+        self.assertEqual(Order.objects.count(), 1)
+        self.assertEqual(
+            self.results(lines), ['rule=- result=ok', 'rule=- result=ordered'])
+
+    def test_r00_checkout_logs_ok_once_for_one_order_as_guest(self):
+        self.assert_ok_is_logged_once(guest=True)
+
+    def test_r00_checkout_logs_ok_once_for_one_order_signed_in(self):
+        self.sign_in()
+        self.assert_ok_is_logged_once(guest=False)
+
+    def assert_changed_cart_is_logged_again(self, guest):
+        self.add('CPU-0101', 'MB-0201')
+        self.open_checkout(guest)
+        self.add('RAM-0301')
+        with self.new_log_lines() as lines:
+            self.client.get(reverse('checkout:preview'))
+            self.place_order()
+        self.assertEqual(Order.objects.count(), 1)
+        self.assertEqual(self.results(lines), ['rule=- result=ok'])
+        self.assertIn(' parts=CPU-0101,MB-0201,RAM-0301 ', lines[0])
+
+    def test_r00_changed_cart_is_logged_again_as_guest(self):
+        self.assert_changed_cart_is_logged_again(guest=True)
+
+    def test_r00_changed_cart_is_logged_again_signed_in(self):
+        self.sign_in()
+        self.assert_changed_cart_is_logged_again(guest=False)
+
+    def assert_changed_answer_is_logged_again(self, guest):
+        self.add('CPU-0101', 'MB-0201')
+        self.open_checkout(guest)
+        with self.new_log_lines() as lines:
+            with self.broken_check():
+                self.place_order()
+                self.place_order()
+            self.assertEqual(Order.objects.count(), 0)
+            self.place_order()
+        self.assertEqual(Order.objects.count(), 1)
+        self.assertEqual(
+            self.results(lines), ['rule=R-17 result=blocked', 'rule=- result=ok'])
+
+    def test_r00_changed_answer_is_logged_again_as_guest(self):
+        self.assert_changed_answer_is_logged_again(guest=True)
+
+    def test_r00_changed_answer_is_logged_again_signed_in(self):
+        self.sign_in()
+        self.assert_changed_answer_is_logged_again(guest=False)
 
     def assert_no_personal_data(self, guest):
         with self.new_log_lines() as lines:

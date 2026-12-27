@@ -7,9 +7,10 @@ from io import StringIO
 from pathlib import Path
 from unittest import mock
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from haystack import connections
 from oscar.core.loading import get_model
@@ -88,7 +89,16 @@ class ShopTestCase(TestCase):
         patcher.start()
         cls.addClassCleanup(handler.close)
         cls.addClassCleanup(patcher.stop)
+        # And do not start or read the real silence of the alert.
+        alert_file = override_settings(
+            FIT_ALERT_FILE=Path(folder.name) / 'fit_alert_sent')
+        alert_file.enable()
+        cls.addClassCleanup(alert_file.disable)
         super().setUpClass()
+
+    def setUp(self):
+        super().setUp()
+        settings.FIT_ALERT_FILE.unlink(missing_ok=True)
 
     @classmethod
     def setUpTestData(cls):
@@ -109,7 +119,7 @@ class ShopTestCase(TestCase):
     def new_log_lines(self):
         """Yield a list; at the end it has the shop log lines written meanwhile.
 
-        The time is checked and left out.
+        The time and the level are checked and left out: only a broken check is an ERROR.
         """
         def read():
             if not self.log_path.exists():
@@ -119,8 +129,10 @@ class ShopTestCase(TestCase):
         lines = []
         yield lines
         for line in read()[before:]:
-            self.assertRegex(line, r'^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ INFO ')
-            lines.append(line.split(' INFO ', 1)[1])
+            level = 'ERROR' if ' rule=R-17 ' in line else 'INFO'
+            self.assertRegex(
+                line, rf'^\d{{4}}-\d\d-\d\dT\d\d:\d\d:\d\dZ {level} ')
+            lines.append(line.split(f' {level} ', 1)[1])
 
     def create_cable(self):
         """Sell a product that is not one of the six kinds."""

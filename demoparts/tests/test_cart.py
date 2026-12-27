@@ -250,8 +250,10 @@ class CartLogTests(ShopTestCase):
         self.add('CPU-0101', 'MB-0202', 'GPU-0401', 'CASE-0501')
         self.assertEqual(self.cart_lines(), [
             'rule=R-01 result=blocked parts=CPU-0101,MB-0202 '
+            'cart=CPU-0101,MB-0202,GPU-0401,CASE-0501 '
             'reason="processor LGA1700 != motherboard AM5"',
             'rule=R-03 result=blocked parts=GPU-0401,CASE-0501 '
+            'cart=CPU-0101,MB-0202,GPU-0401,CASE-0501 '
             'reason="card 348 mm > case 338 mm"'])
 
     def test_r00_cart_logs_ok(self):
@@ -271,19 +273,26 @@ class CartLogTests(ShopTestCase):
         self.clear_value('CASE-0503', 'max_gpu_length_mm')
         self.add('GPU-0401', 'CASE-0503')
         self.assertEqual(self.cart_lines(), [
-            'rule=R-05 result=not_checked parts=CASE-0503 '
+            'rule=R-05 result=not_checked parts=CASE-0503 cart=GPU-0401,CASE-0503 '
             'reason="maximum graphics card length is not known"'])
 
-    def test_r00_broken_check_is_logged(self):
+    def test_r17_log_line_is_an_error_and_says_why(self):
+        # new_log_lines() checks that the line is an ERROR.
         self.add('CPU-0101', 'MB-0201')
+        start = (
+            'rule=R-17 result=blocked parts=- cart=CPU-0101,MB-0201 '
+            'reason="the check is broken: ')
         with self.broken_check():
-            self.assertEqual(self.cart_lines(), [
-                'rule=R-17 result=blocked parts=CPU-0101,MB-0201 '
-                'reason="the check is broken"'])
+            [line] = self.cart_lines()
+        self.assertTrue(line.startswith(f'{start}RuntimeError: broken on purpose ('), line)
+        self.assertRegex(line, r' \([\w.]+:\d+, \w+\)"$')
+        with self.broken_check(return_value=None):
+            [line] = self.cart_lines()
+        self.assertRegex(line, r': TypeError: Not a list of problems: None \(fit\.py:\d+, ask\)"$')
 
     def test_r00_cart_works_when_the_log_cannot_be_written(self):
         self.add('CPU-0101', 'MB-0202')
-        with (mock.patch('demoparts.shop_log.shop_log.info', side_effect=OSError),
+        with (mock.patch('demoparts.shop_log.shop_log.log', side_effect=OSError),
               self.assertLogs('demoparts.shop_log_errors', 'ERROR')):
             response = self.cart()
         self.assertContains(response, R01_TEXT, count=1)
