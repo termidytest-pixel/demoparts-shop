@@ -1,0 +1,35 @@
+{# The open case. One unit of the drawing is one millimetre for the length of the graphics card. "Your build" has the same links for the keyboard and for screen readers. #}
+{% with cpu=drawing.processor board=drawing.motherboard memory=drawing.memory gpu=drawing.graphics_card case=drawing.case psu=drawing.power_supply %}
+<svg viewBox="0 0 640 660" aria-hidden="true">
+    <a href="{{ case.open_url }}#parts" tabindex="-1" class="box{% if not case.part %} empty{% endif %}{% if case.is_open %} open{% endif %}">
+        <rect class="shape" x="20" y="14" width="600" height="632" rx="16"/>
+        <circle class="detail" cx="555" cy="110" r="42"/><circle class="detail" cx="555" cy="110" r="9"/>
+        <circle class="detail" cx="555" cy="215" r="42"/><circle class="detail" cx="555" cy="215" r="9"/>
+        <text x="60" y="622">Case</text>
+    </a>
+    <a href="{{ board.open_url }}#parts" tabindex="-1" class="board{% if not board.part %} empty{% endif %}{% if board.is_open %} open{% endif %}">
+        <rect class="shape" x="60" y="44" width="350" height="380" rx="6"/>
+        <path class="detail" d="M80 379H250M80 386H250"/>
+        <text x="76" y="412">Motherboard {{ board.part.data.socket }}</text>
+    </a>
+    <a href="{{ cpu.open_url }}#parts" tabindex="-1" class="{% if not cpu.part %}empty{% endif %}{% if cpu.is_open %} open{% endif %}">
+        <rect class="shape" x="150" y="85" width="120" height="120" rx="8"/>
+        <text x="210" y="{% if cpu.part %}140{% else %}151{% endif %}" text-anchor="middle">Processor</text>
+        <text x="210" y="166" text-anchor="middle">{{ cpu.part.data.socket }}</text>
+    </a>
+    <a href="{{ memory.open_url }}#parts" tabindex="-1" class="{% if not memory.part %}empty{% endif %}{% if memory.is_open %} open{% endif %}">
+        <rect x="296" y="60" width="86" height="156" fill="transparent"/>
+        <rect class="shape" x="306" y="70" width="28" height="138" rx="3"/><rect class="shape" x="342" y="70" width="28" height="138" rx="3"/>
+        <text transform="translate(327 139) rotate(-90)" text-anchor="middle">Memory</text>
+        <text transform="translate(363 139) rotate(-90)" text-anchor="middle">{{ memory.part.data.memory_type }}</text>
+    </a>
+    <a href="{{ gpu.open_url }}#parts" tabindex="-1" class="{% if not gpu.part %}empty{% endif %}{% if gpu.is_open %} open{% endif %}">
+        <rect class="shape" x="60" y="300" width="{{ gpu.part.data.length_mm|default:272 }}" height="66" rx="8"/>
+        <text x="76" y="340">Graphics card{% if gpu.part.data.length_mm %} {{ gpu.part.data.length_mm }} mm{% endif %}</text>
+    </a>
+    <a href="{{ psu.open_url }}#parts" tabindex="-1" class="{% if not psu.part %}empty{% endif %}{% if psu.is_open %} open{% endif %}">
+        <rect class="shape" x="60" y="484" width="220" height="92" rx="8"/>
+        <text x="170" y="537" text-anchor="middle">Power supply</text>
+    </a>
+</svg>
+{% endwith %}

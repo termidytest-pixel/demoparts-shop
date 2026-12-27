@@ -1,0 +1,67 @@
+{% extends "oscar/layout.html" %}
+{% load currency_filters static %}
+
+{# The layout follows docs/mockups/build-page.html. #}
+
+{% block title %}Build your PC{% endblock %}
+
+{% block extrastyles %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static "demoparts/build.css" %}">
+{% endblock %}
+
+{% block content_wrapper %}
+<div class="build-page">
+    <main class="build-main">
+        <section>
+            {% include "oscar/partials/alert_messages.html" %}
+            <h1>Build your PC</h1>
+            <div class="mat">{% include "oscar/build/partials/drawing.html" %}</div>
+            <h2 class="chosen">Your build</h2>
+            <ul class="places">
+                {% for place in places %}
+                    <li{% if place.is_open %} class="now"{% endif %}>
+                        <a class="place" href="{{ place.open_url }}#parts"{% if place.is_open %} aria-current="true"{% endif %}>
+                            <b>{{ place.name|capfirst }}</b>
+                            {% if place.part %}
+                                <span>{{ place.part.name }} <span class="no">{{ place.part.sku }}</span></span>
+                                <span class="price">{{ place.part.price|currency }}</span>
+                            {% else %}
+                                <span class="none">Still missing</span>
+                            {% endif %}
+                        </a>
+                        {% if place.part %}
+                            <a class="remove" href="{{ place.remove_url }}" aria-label="Remove {{ place.part.name }}">Remove</a>
+                        {% endif %}
+                    </li>
+                {% endfor %}
+            </ul>
+        </section>
+        <section>
+            {# On a phone, opening a place jumps here. On a laptop it is hidden, so the page stays at the top. #}
+            <span id="parts"></span>
+            <h2>{{ open_place.name|capfirst }}</h2>
+            <ul class="parts">
+                {% for choice in choices %}
+                    <li>
+                        <a class="part" href="{{ choice.url }}"{% if choice.is_chosen %} aria-current="true"{% endif %}>
+                            <span class="name">{{ choice.part.name }}</span>
+                            <span class="price">{{ choice.part.price|currency }}</span>
+                            <span class="facts"><span class="no">{{ choice.part.sku }}</span> &nbsp;{{ choice.part.facts }}</span>
+                        </a>
+                    </li>
+                {% endfor %}
+            </ul>
+        </section>
+    </main>
+    <div class="pay">
+        <div>
+            <section class="missing">
+                {% if missing %}<p>Still missing: {{ missing|join:", " }}.</p>{% endif %}
+                <p>We do not sell drives and coolers.</p>
+            </section>
+            <strong>Total: {{ total|currency }}</strong>
+        </div>
+    </div>
+</div>
+{% endblock %}

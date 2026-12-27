@@ -40,6 +40,22 @@ class CheckoutFitTests(ShopTestCase):
         self.open_checkout(guest=False)
         self.assert_ordered(self.place_order(), GOOD_BUILD)
 
+    def test_r08_incomplete_build_can_be_ordered_as_guest(self):
+        self.assert_incomplete_build_is_ordered(guest=True)
+
+    def test_r08_incomplete_build_can_be_ordered_signed_in(self):
+        self.sign_in()
+        self.assert_incomplete_build_is_ordered(guest=False)
+
+    def assert_incomplete_build_is_ordered(self, guest):
+        skus = ('CPU-0101', 'MB-0201', 'RAM-0301')
+        self.add(*skus)
+        self.assertNotContains(self.cart(), 'Still missing')
+        self.open_checkout(guest)
+        self.assertNotContains(
+            self.client.get(reverse('checkout:preview')), 'Still missing')
+        self.assert_ordered(self.place_order(), skus)
+
     def test_r11_proceed_to_checkout_goes_back_to_cart(self):
         self.add('CPU-0101', 'MB-0202')
         self.assert_back_in_cart(

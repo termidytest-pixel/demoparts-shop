@@ -1,0 +1,67 @@
+/* The build page, after docs/mockups/build-page.html. Everything is inside .build-page, so other pages keep Oscar's look. */
+.build-page { --mat:#17594a; --line:#2b6d5d; --chalk:#f4f0df; --ink:#16302a; --soft:#52665f; --page:#e9eee8; --sun:#ffd23f;
+  background:var(--page); color:var(--ink); font:16px/1.4 "Avenir Next","Segoe UI",Roboto,sans-serif; }
+.build-page * { box-sizing:border-box; }
+.build-page p, .build-page ul { margin:0; padding:0; }
+.build-page ul { list-style:none; }
+.build-page a { color:inherit; text-decoration:none; }
+.build-page :focus-visible { outline:3px solid #0b6bcb; outline-offset:2px; }
+.build-main { max-width:1232px; margin:auto; padding:24px; display:grid; grid-template-columns:660px minmax(0,1fr); gap:32px; align-items:start; }
+.build-page h1 { font-size:32px; line-height:1.15; font-weight:700; margin:0 0 12px; }
+.build-page h2 { font-size:24px; line-height:1.4; font-weight:700; margin:4px 0 14px; }
+.build-page h2.chosen { margin:18px 0 0; }
+
+.build-page .mat { max-width:660px; background-color:var(--mat); border-radius:14px; padding:14px;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px); background-size:28px 28px; }
+.build-page svg { display:block; width:100%; height:auto; }
+.build-page svg text { font-size:19px; font-weight:600; fill:var(--ink); }
+.build-page .shape { fill:var(--chalk); stroke:var(--ink); stroke-width:2; }
+.build-page .empty .shape { fill:var(--mat); stroke:var(--chalk); stroke-dasharray:9 7; }
+.build-page .empty text, .build-page .box text { fill:var(--chalk); }
+.build-page .box .shape { fill:#0f4538; fill-opacity:.55; stroke:var(--chalk); stroke-width:4; }
+.build-page .board .shape { fill:#b9d3bd; }
+.build-page .board.empty .shape { fill:#1d6453; }
+.build-page .open .shape { stroke:var(--sun); stroke-width:5; }
+.build-page .detail { fill:none; stroke:var(--ink); stroke-width:2; opacity:.45; }
+.build-page .box .detail { stroke:var(--chalk); }
+.build-page .empty .detail { display:none; }
+
+.build-page .places { margin-top:12px; background:#fff; border-radius:14px; padding:6px; }
+.build-page .places li { display:flex; align-items:center; border-radius:9px; }
+.build-page .places li:hover { background:#f1f4ee; }
+.build-page .places li.now { background:#fff1b8; }
+.build-page .place { flex:1; min-width:0; border-radius:9px; padding:7px 10px; display:grid; grid-template-columns:112px 1fr auto; gap:0 12px; font-size:15px; }
+.build-page .place b { font-weight:600; }
+.build-page .place .none { color:var(--soft); }
+.build-page .remove { border-radius:9px; padding:10px; font-size:14px; text-decoration:underline; }
+.build-page .no { color:var(--soft); font-size:13px; font-weight:400; white-space:nowrap; }
+.build-page .price { font-variant-numeric:tabular-nums; white-space:nowrap; }
+
+.build-page #parts { display:none; }
+.build-page .parts { display:grid; gap:10px; }
+.build-page .part { background:#fff; border:2px solid transparent; border-radius:12px; padding:13px 16px; display:grid; grid-template-columns:1fr auto; gap:2px 16px; }
+.build-page .part:hover { border-color:#9fb8ad; }
+.build-page .part[aria-current] { border-color:var(--mat); background:#e1efe6; }
+.build-page .part .name { font-weight:600; }
+.build-page .part .facts { color:var(--soft); font-size:14px; }
+
+.build-page .pay { position:sticky; bottom:0; background:var(--ink); color:#fff; }
+.build-page .pay > div { max-width:1232px; margin:auto; padding:14px 24px; display:flex; justify-content:flex-end; align-items:center; gap:28px; }
+.build-page .missing { flex:1; }
+.build-page .pay strong { font-size:24px; font-variant-numeric:tabular-nums; }
+
+@media (max-width:1100px) {
+  .build-main { grid-template-columns:minmax(0,1fr); gap:24px; }
+  .build-page #parts { display:block; }
+}
+@media (max-width:700px) {
+  .build-main { padding:12px 12px 20px; }
+  .build-page h1 { font-size:26px; }
+  .build-page .mat { padding:8px; }
+  .build-page svg text { font-size:22px; }
+  .build-page .place { grid-template-columns:1fr auto; }
+  .build-page .place b { grid-column:1/-1; font-size:13px; }
+  .build-page .pay > div { padding:10px 12px; gap:6px 12px; justify-content:space-between; flex-wrap:wrap; }
+  .build-page .missing { flex:1 0 100%; font-size:13px; }
+  .build-page .pay strong { font-size:18px; white-space:nowrap; }
+}

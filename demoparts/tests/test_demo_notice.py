@@ -31,6 +31,9 @@ class DemoNoticeTests(ShopTestCase):
         product = Product.objects.get(upc='CPU-0101')
         self.assert_notice(self.client.get(product.get_absolute_url()))
 
+    def test_r14_build_page(self):
+        self.assert_notice_at('build')
+
     def test_r14_cart(self):
         self.assert_notice(self.cart())
         self.add('CPU-0101')
