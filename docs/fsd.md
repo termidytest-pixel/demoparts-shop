@@ -39,10 +39,11 @@ Each rule names its wish from the business requirements (B-1 to B-12).
 
 ## Build page
 
-**R-06 (B-1) One page, six places, one click.** Processor, motherboard, memory, graphics card, case, power supply: one part in each, filled in any order. The total changes with every part. One click puts the chosen parts in the cart, in place of what was there; the page says so next to the button before the click.
+**R-06 (B-1) One page, six places, one click.** Processor, motherboard, memory, graphics card, case, power supply: one part in each, filled in any order. The total changes with every part. The part number is next to every part, in the lists and under **"Your build"**. **"Remove"** next to every chosen part empties its place. One click puts the chosen parts in the cart, in place of what was there; the page says so next to the button before the click.
 *Checked:* build page.
-- CASE-0502 first, then CPU-0101: **"Total: $253.99"**. Add the rest of the good build: **"Total: $972.96"**. Click **"Put the build in the cart"**: the cart has these six parts, one of each.
+- CASE-0502 first, then CPU-0101: **"Total: $253.99"**. Add the rest of the good build: **"Total: $972.96"**. A price or a total over a thousand has a comma: with GPU-0401 in place of GPU-0402, **"Total: $2,823.95"**. Go back to GPU-0402. Click **"Put the build in the cart"**: the cart has these six parts, one of each.
 - The same with CPU-0103 already in the cart: **"Your cart is not empty. This build will replace the parts in it."** After the click the cart has only the good build. With an empty cart there is no such text.
+- CPU-0101 and MB-0202 are chosen, the R-01 text is on the page. Click **"Remove"** next to MB-0202: the motherboard place is empty, the R-01 text is gone, **"Total: $194.00"** and **"Still missing: motherboard, memory, graphics card, case, power supply."** MB-0202 is still in the list and can be chosen again.
 
 **R-07 (B-2) Parts that do not fit stay in the list and can be chosen.** The reason is next to the part, in the words of R-01 to R-04. A part is compared with the parts in the other places. A part can also be sold out: then it has both texts and cannot be chosen (R-16).
 *Checked:* build page.
@@ -52,9 +53,10 @@ Each rule names its wish from the business requirements (B-1 to B-12).
 *Checked:* build page. The cart and the checkout say nothing about missing parts.
 - CPU-0101 + MB-0201 + RAM-0301: **"Still missing: graphics card, case, power supply."** and **"We do not sell drives and coolers."** These three parts can be ordered.
 
-**R-15 (B-5) The page looks like the chosen mockup.** The product owner chooses it from several; until then this rule cannot be tested. Two sizes are compared, a laptop (1280 pixels wide) and a phone (390 pixels wide): the same blocks in the same places, the same colours and fonts. Small differences in spacing are fine. Texts and prices come from these rules, not from the mockup.
+**R-15 (B-5) The page looks like the chosen mockup.** The product owner chose the open case: `docs/mockups/build-page.html`. The page title is **"Build your PC"**. On a laptop the texts of R-01 to R-04 stand in the drawing, at the parts that do not fit; on a phone they stand above the drawing. Two sizes are compared, a laptop (1280 pixels wide) and a phone (390 pixels wide): the same blocks in the same places, the same colours and fonts. Small differences in spacing are fine. Texts and prices come from these rules, not from the mockup.
 *Checked:* build page.
-- The good build, next to the mockup at 1280 and at 390: the same look, and **"Total: $972.96"** whatever the mockup shows.
+- The good build, next to the mockup opened with `#good` at the end of its address, at 1280 and at 390: the same look, and **"Total: $972.96"** whatever the mockup shows.
+- CPU-0101, MB-0202, RAM-0301 and CASE-0502, with the stock of MB-0201 set to 0 in a test copy, next to the mockup opened without `#good`: the same look. The R-01 text is in the drawing at the processor and the motherboard at 1280, and above the drawing at 390.
 
 **R-16 (B-1) A sold-out part is visible but cannot be chosen.**
 *Checked:* build page.

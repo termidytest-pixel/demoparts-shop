@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mockup A: the open case</title>
+<title>Mockup of the build page: the open case</title>
 <style>
 :root { --mat:#17594a; --line:#2b6d5d; --chalk:#f4f0df; --ink:#16302a; --soft:#52665f; --page:#e9eee8; --bad:#a32a16; --badbg:#ffd8cc; --sun:#ffd23f; }
 * { box-sizing:border-box; margin:0; padding:0; }
@@ -15,10 +15,18 @@ header { max-width:1232px; margin:auto; padding:16px 24px; display:flex; gap:32p
 .demo { font-size:13px; color:var(--soft); }
 main { max-width:1232px; margin:auto; padding:0 24px 24px; display:grid; grid-template-columns:660px minmax(0,1fr); gap:32px; align-items:start; }
 h1 { font-size:32px; line-height:1.15; font-weight:700; margin-bottom:12px; }
-.mat { background-color:var(--mat); border-radius:14px; padding:14px;
+.mat { position:relative; max-width:660px; background-color:var(--mat); border-radius:14px; padding:14px;
   background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px); background-size:28px 28px; }
 .mat svg { display:block; width:100%; height:auto; }
 .problem { background:var(--badbg); color:var(--bad); font-weight:600; border-radius:8px; padding:12px 14px; margin-bottom:12px; }
+/* On a laptop the reason stands in the drawing, at the parts that do not fit. On a phone it is above the drawing. */
+#problems { display:none; }
+.plan { position:relative; }
+.note { position:absolute; background:var(--badbg); color:var(--bad); border:2px solid #ff6a4d; border-radius:8px; padding:6px 10px; font-size:14px; line-height:1.3; font-weight:600; pointer-events:none; }
+.note1 { left:11.5%; top:32.3%; width:51%; }
+.note2 { left:67%; top:8%; width:28.5%; }
+.note3 { left:46.5%; top:57%; width:49%; }
+.note4 { left:46.5%; top:74.5%; width:49%; }
 
 svg text { font-size:19px; font-weight:600; fill:var(--ink); }
 svg g[data-place] { cursor:pointer; }
@@ -38,9 +46,13 @@ svg g[data-place] { cursor:pointer; }
 .limit { stroke:#ff6a4d; stroke-width:4; }
 
 .places { margin-top:12px; background:#fff; border-radius:14px; padding:6px; list-style:none; }
-.places button { width:100%; border:0; background:none; border-radius:9px; padding:7px 10px; display:grid; grid-template-columns:120px 1fr auto; gap:12px; font-size:15px; }
-.places button:hover { background:#f1f4ee; }
-.places [aria-pressed=true] { background:#fff1b8; }
+.places li { display:flex; align-items:center; border-radius:9px; }
+.places [data-place] { flex:1; min-width:0; border:0; background:none; border-radius:9px; padding:7px 10px; display:grid; grid-template-columns:112px 1fr auto; gap:0 12px; font-size:15px; }
+.places li:hover { background:#f1f4ee; }
+.places li.now { background:#fff1b8; }
+.places [data-remove] { border:0; background:none; border-radius:9px; padding:10px; font-size:14px; text-decoration:underline; }
+.no { color:var(--soft); font-size:13px; font-weight:400; white-space:nowrap; }
+h2.chosen { margin:18px 0 0; }
 .places b { font-weight:600; }
 .places .none { color:var(--soft); }
 .places .bad { color:var(--bad); }
@@ -73,9 +85,11 @@ h2 { font-size:24px; margin:4px 0 14px; }
   main { padding:0 12px 20px; }
   h1 { font-size:26px; }
   .mat { padding:8px; }
+  #problems { display:block; }
+  .note { display:none; }
   svg text { font-size:22px; }
-  .places button { grid-template-columns:1fr auto; gap:0 12px; }
-  .places button b { grid-column:1/-1; font-size:13px; }
+  .places [data-place] { grid-template-columns:1fr auto; gap:0 12px; }
+  .places [data-place] b { grid-column:1/-1; font-size:13px; }
   .pay div { padding:10px 12px; gap:6px 12px; justify-content:space-between; flex-wrap:wrap; }
   .pay #missing { flex:1 0 100%; font-size:13px; }
   .pay strong { font-size:18px; white-space:nowrap; }
@@ -89,7 +103,8 @@ h2 { font-size:24px; margin:4px 0 14px; }
   <section>
     <h1>Build your PC</h1>
     <div aria-live="polite" id="problems"></div>
-    <div class="mat" id="drawing"></div>
+    <div class="mat" id="drawing" aria-live="polite"></div>
+    <h2 class="chosen">Your build</h2>
     <ul class="places" id="places"></ul>
   </section>
   <section id="picker"></section>
@@ -203,30 +218,30 @@ function drawing() {
   const {processor: cpu, motherboard: mb, memory: ram, 'graphics card': gpu, case: box} = chosen;
   const long = gpu ? gpu.length : 272;
   const cpuMove = wrongRule(1) ? 'translate(-64 -28) rotate(-7 210 145)' : '';
-  const ramMove = wrongRule(2) ? 'translate(34 -22) rotate(7 335 155)' : '';
-  return `<svg viewBox="0 0 640 550" aria-hidden="true">
-    ${g('case', 'box', `<rect class="shape" x="20" y="14" width="600" height="522" rx="16"/>
+  const ramMove = wrongRule(2) ? 'translate(34 -22) rotate(7 335 139)' : '';
+  return `<div class="plan"><svg viewBox="0 0 640 660" aria-hidden="true">
+    ${g('case', 'box', `<rect class="shape" x="20" y="14" width="600" height="632" rx="16"/>
       <circle class="detail" cx="555" cy="110" r="42"/><circle class="detail" cx="555" cy="110" r="9"/>
       <circle class="detail" cx="555" cy="215" r="42"/><circle class="detail" cx="555" cy="215" r="9"/>
-      <text x="598" y="508" text-anchor="end">Case</text>`)}
-    ${g('motherboard', 'board', `<rect class="shape" x="60" y="44" width="350" height="350" rx="6"/>
-      <path class="detail" d="M80 345H250M80 352H250"/>
-      <text x="76" y="380">Motherboard${mb ? ' ' + mb.socket : ''}</text>`)}
+      <text x="60" y="622">Case</text>`)}
+    ${g('motherboard', 'board', `<rect class="shape" x="60" y="44" width="350" height="380" rx="6"/>
+      <path class="detail" d="M80 379H250M80 386H250"/>
+      <text x="76" y="412">Motherboard${mb ? ' ' + mb.socket : ''}</text>`)}
     ${wrongRule(1) ? `<rect class="gap" x="150" y="85" width="120" height="120" rx="4"/><text x="262" y="196" text-anchor="end">${mb.socket}</text>` : ''}
     ${g('processor', '', `<g transform="${cpuMove}"><rect class="shape" x="150" y="85" width="120" height="120" rx="8"/>
       <text x="210" y="${cpu ? 140 : 151}" text-anchor="middle">Processor</text>
       ${cpu ? `<text x="210" y="166" text-anchor="middle">${cpu.socket}</text>` : ''}</g>`)}
-    ${wrongRule(2) ? '<rect class="gap" x="306" y="70" width="28" height="170"/><rect class="gap" x="342" y="70" width="28" height="170"/>' : ''}
-    ${g('memory', '', `<rect x="296" y="60" width="86" height="190" fill="transparent"/><g transform="${ramMove}">
-      <rect class="shape" x="306" y="70" width="28" height="170" rx="3"/><rect class="shape" x="342" y="70" width="28" height="170" rx="3"/>
-      <text transform="translate(327 155) rotate(-90)" text-anchor="middle">Memory</text>
-      ${ram ? `<text transform="translate(363 155) rotate(-90)" text-anchor="middle">${ram.memory}</text>` : ''}</g>`)}
-    ${g('graphics card', '', `<rect class="shape" x="60" y="264" width="${long}" height="66" rx="8"/>
-      <text x="76" y="304">Graphics card${gpu ? ' ' + gpu.length + ' mm' : ''}</text>`)}
-    ${wrongRule(3) ? `<path class="limit" d="M${60 + box.maxLength} 246V348"/>` : ''}
-    ${g('power supply', '', `<rect class="shape" x="60" y="420" width="220" height="92" rx="8"/>
-      <text x="170" y="473" text-anchor="middle">Power supply</text>`)}
-  </svg>`;
+    ${wrongRule(2) ? '<rect class="gap" x="306" y="70" width="28" height="138"/><rect class="gap" x="342" y="70" width="28" height="138"/>' : ''}
+    ${g('memory', '', `<rect x="296" y="60" width="86" height="156" fill="transparent"/><g transform="${ramMove}">
+      <rect class="shape" x="306" y="70" width="28" height="138" rx="3"/><rect class="shape" x="342" y="70" width="28" height="138" rx="3"/>
+      <text transform="translate(327 139) rotate(-90)" text-anchor="middle">Memory</text>
+      ${ram ? `<text transform="translate(363 139) rotate(-90)" text-anchor="middle">${ram.memory}</text>` : ''}</g>`)}
+    ${g('graphics card', '', `<rect class="shape" x="60" y="300" width="${long}" height="66" rx="8"/>
+      <text x="76" y="340">Graphics card${gpu ? ' ' + gpu.length + ' mm' : ''}</text>`)}
+    ${wrongRule(3) ? `<path class="limit" d="M${60 + box.maxLength} 282V376"/>` : ''}
+    ${g('power supply', '', `<rect class="shape" x="60" y="484" width="220" height="92" rx="8"/>
+      <text x="170" y="537" text-anchor="middle">Power supply</text>`)}
+  </svg>${bad.map(x => `<p class="note note${x.rule}">${x.text}</p>`).join('')}</div>`;
 }
 
 function render() {
@@ -235,17 +250,26 @@ function render() {
   document.getElementById('drawing').innerHTML = drawing();
   document.getElementById('places').innerHTML = KINDS.map(k => {
     const p = chosen[k], wrong = bad.some(x => x.kinds.includes(k));
-    return `<li><button type="button" data-place="${k}" aria-pressed="${open === k}"><b>${cap(k)}</b>` +
-      (p ? `<span class="${wrong ? 'bad' : ''}">${p.name}</span><span class="price">${money(p.price)}</span>` : '<span class="none">Still missing</span>') + '</button></li>';
+    return `<li class="${open === k ? 'now' : ''}"><button type="button" data-place="${k}" aria-pressed="${open === k}"><b>${cap(k)}</b>` +
+      (p ? `<span class="${wrong ? 'bad' : ''}">${p.name} <span class="no">${p.id}</span></span><span class="price">${money(p.price)}</span></button>
+        <button type="button" data-remove="${k}" aria-label="Remove ${p.name}">Remove</button></li>` : '<span class="none">Still missing</span></button></li>');
   }).join('');
   document.getElementById('missing').innerHTML = missingText() + DRIVES;
   document.getElementById('picker').innerHTML = `<h2>${cap(open)}</h2><ul class="parts">` + list(open).map(p =>
     `<li><button type="button" data-part="${p.id}" aria-pressed="${chosen[open] === p}" aria-disabled="${soldOut(p)}">
       <span class="name">${p.name}</span><span class="price">${money(p.price)}</span>
-      <span class="facts">${facts(p)}</span>${soldOut(p) ? '<span class="tag">Sold out</span>' : ''}
+      <span class="facts"><span class="no">${p.id}</span> &nbsp;${facts(p)}</span>${soldOut(p) ? '<span class="tag">Sold out</span>' : ''}
       ${reasons(p).map(t => `<span class="why">${t}</span>`).join('')}</button></li>`).join('') + '</ul>';
   document.getElementById('total').textContent = 'Total: ' + total();
 }
+document.addEventListener('click', e => {
+  const button = e.target.closest('[data-remove]');
+  if (!button) return;
+  const kind = button.dataset.remove;
+  delete chosen[kind];
+  render();
+  document.querySelector(`#places [data-place="${kind}"]`).focus({preventScroll: true});
+});
 document.addEventListener('click', e => {
   const place = e.target.closest('[data-place]');
   if (!place) return;
