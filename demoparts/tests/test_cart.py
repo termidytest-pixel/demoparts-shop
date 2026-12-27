@@ -1,6 +1,7 @@
 from demoparts.tests.base import (
     CABLE, GOOD_BUILD, R01_START, R01_TEXT, R02_START, R02_TEXT, R03_START, R03_TEXT,
-    R04_START, R04_TEXT, R05_START, R05_TEXT, R12_START, ShopTestCase, r12_text)
+    R04_START, R04_TEXT, R05_START, R05_TEXT, R12_START, R17_TEXT,
+    ShopTestCase, r12_text)
 
 
 class CartFitTests(ShopTestCase):
@@ -190,3 +191,40 @@ class CartFitTests(ShopTestCase):
         self.assertContains(self.cart(), R01_TEXT, count=1)
         self.import_parts()
         self.assertContains(self.cart(), R01_TEXT, count=1)
+
+    def test_r17_cart_shows_the_text_once_in_place_of_the_others(self):
+        self.add('CPU-0101', 'MB-0202', 'MB-0202')
+        response = self.cart()
+        self.assertContains(response, R01_TEXT, count=1)
+        self.assertContains(response, r12_text('2 motherboards'), count=1)
+        with self.broken_check():
+            response = self.cart()
+        self.assertContains(
+            response, f'<p class="alert alert-danger">{R17_TEXT}</p>', count=1, html=True)
+        self.assertNotContains(response, R01_START)
+        self.assertNotContains(response, R12_START)
+        self.assertNotContains(self.cart(), R17_TEXT)
+
+    def test_r17_parts_can_be_added_and_removed(self):
+        with self.broken_check():
+            self.add(*GOOD_BUILD)
+            self.assertCountEqual(self.cart_skus(), GOOD_BUILD)
+            # The cart page sends this request without a page reload.
+            response = self.remove('GPU-0402', HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+            self.assertEqual(response.json()['content_html'].count(R17_TEXT), 1)
+            self.assertEqual(len(self.cart_skus()), 5)
+            self.assertContains(self.cart(), R17_TEXT, count=1)
+
+    def test_r17_unreadable_answer_is_a_broken_check(self):
+        self.add(*GOOD_BUILD)
+        for answer in (None, 'R-01', ['R-01']):
+            with self.subTest(answer=answer), self.broken_check(return_value=answer):
+                self.assertContains(self.cart(), R17_TEXT, count=1)
+
+    def test_r17_error_is_logged(self):
+        self.add('CPU-0101')
+        with self.broken_check() as log:
+            self.cart()
+        [entry] = log.output
+        self.assertIn('Traceback', entry)
+        self.assertIn('broken on purpose', entry)
