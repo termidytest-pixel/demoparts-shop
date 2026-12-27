@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup C: the stack</title>
+<style>
+:root { --night:#13242d; --band:#1f3a47; --card:#294b5a; --text:#e8f0f2; --soft:#a9c0c9; --pick:#ffce3a; --ink:#1b1a12; --bad:#ff9583; --joint:#d93a22; --w:325px; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { background:var(--night); color:var(--text); font:15px/1.35 "Trebuchet MS",Verdana,sans-serif; }
+button { font:inherit; color:inherit; text-align:left; cursor:pointer; }
+:focus-visible { outline:3px solid #fff; outline-offset:2px; }
+header { padding:16px 28px; display:grid; grid-template-columns:1fr auto 1fr; gap:24px; align-items:center; }
+.brand { font-weight:700; font-size:18px; }
+h1 { font-size:26px; font-weight:700; width:var(--w); text-align:center; }
+.demo { font-size:12px; color:var(--soft); }
+/* The band in the middle is the customer's PC. */
+main { padding:14px 0 22px; background:linear-gradient(90deg,transparent calc(50% - var(--w)/2 - 14px),var(--band) 0 calc(50% + var(--w)/2 + 14px),transparent 0); }
+.rowwrap { position:relative; padding:0 140px; }
+.rowwrap h2 { position:absolute; left:28px; top:5px; font-size:15px; font-weight:700; }
+.reel { display:flex; gap:12px; overflow-x:auto; padding:5px calc(50% - var(--w)/2); scrollbar-width:none; position:relative; }
+.reel::-webkit-scrollbar { display:none; }
+.card { flex:0 0 var(--w); border:0; border-radius:14px; background:var(--card); padding:10px 14px; display:grid; grid-template-columns:1fr auto; align-content:start; gap:1px 12px; min-height:74px; }
+button.card:hover { background:#33596a; }
+.card .name { grid-column:1/-1; font-weight:600; }
+.facts { color:var(--soft); font-size:14px; }
+.price { font-variant-numeric:tabular-nums; }
+.why { grid-column:1/-1; color:var(--bad); font-size:13px; margin-top:4px; }
+.card[aria-pressed=true], button.card[aria-pressed=true]:hover { background:var(--pick); color:var(--ink); align-content:center; }
+[aria-pressed=true] .facts { color:#5b4a08; }
+.card.none { background:none; border:2px dashed var(--soft); color:var(--soft); place-content:center; text-align:center; grid-template-columns:1fr; }
+.card[aria-disabled=true] { background:none; box-shadow:inset 0 0 0 1.5px var(--card); color:var(--soft); cursor:not-allowed; }
+.tag { grid-column:1/-1; justify-self:end; font-weight:700; font-size:13px; color:var(--text); }
+.arrow { position:absolute; bottom:5px; width:40px; height:40px; border:0; border-radius:50%; background:var(--text); color:var(--night); font-size:22px; line-height:1; text-align:center; }
+.prev { left:28px; } .next { right:28px; }
+/* The joint sits between the two rows that do not fit. */
+.joint { width:min(560px,calc(100% - 24px)); margin:8px auto; background:var(--joint); color:#fff; font-weight:600; border-radius:14px; padding:11px 16px; position:relative; text-align:center; }
+.joint::before, .joint::after { content:""; position:absolute; left:calc(50% - 9px); width:18px; height:15px; background:var(--joint); }
+.joint::before { bottom:calc(100% - 1px); } .joint::after { top:calc(100% - 1px); }
+.pay { position:sticky; bottom:0; z-index:5; background:var(--text); color:var(--night); padding:12px 28px; display:grid; grid-template-columns:1fr auto auto; gap:28px; align-items:center; }
+.pay strong { font-size:24px; font-variant-numeric:tabular-nums; }
+.pay button { background:var(--night); color:#fff; border:0; border-radius:999px; padding:14px 24px; font-weight:700; }
+
+@media (max-width:760px) {
+  :root { --w:224px; }
+  header { padding:12px 14px 8px; display:block; }
+  h1 { width:auto; text-align:left; font-size:24px; }
+  .demo { margin-top:4px; }
+  main { padding-top:6px; }
+  .rowwrap { padding:0; }
+  .rowwrap h2 { position:static; text-align:center; padding:6px 0 0; font-size:13px; }
+  .reel { gap:8px; }
+  .card { padding:9px 10px; font-size:14px; }
+  .arrow { display:none; }
+  .joint { font-size:14px; }
+  .pay { padding:9px 14px 11px; grid-template-columns:auto auto; gap:6px 10px; justify-content:space-between; }
+  .pay #missing { grid-column:1/-1; font-size:13px; }
+  .pay strong { font-size:18px; }
+  .pay button { padding:11px 14px; font-size:14px; }
+}
+</style>
+</head>
+<body>
+<header><div class="brand">DemoParts</div><h1>Build your PC</h1><p class="demo"></p></header>
+<main id="stack"></main>
+<div class="pay"><div id="missing"></div><strong id="total"></strong><button type="button">Put the build in the cart</button></div>
+<script>
+// Sold out in this mockup: MB-0201, the example of R-16.
+// Add #good to the address to see the good build with nothing sold out.
+const KINDS = ['processor', 'motherboard', 'memory', 'graphics card', 'case', 'power supply'];
+const PARTS = [
+  {"id": "CPU-0101", "kind": "processor", "name": "Intel Core i5-12400F processor", "price": 194.0, "socket": "LGA1700", "watts": 117},
+  {"id": "CPU-0102", "kind": "processor", "name": "AMD Ryzen 9 7900X", "price": 549.0, "socket": "AM5", "watts": 170},
+  {"id": "CPU-0103", "kind": "processor", "name": "AMD Ryzen 5 7600", "price": 229.0, "socket": "AM5", "watts": 65},
+  {"id": "CPU-0104", "kind": "processor", "name": "AMD Ryzen 7 7700", "price": 329.0, "socket": "AM5", "watts": 65},
+  {"id": "CPU-0105", "kind": "processor", "name": "Intel Core i5 processor 14600K", "price": 329.0, "socket": "LGA1700", "watts": 181},
+  {"id": "CPU-0106", "kind": "processor", "name": "Intel Core i7 processor 14700K", "price": 419.0, "socket": "LGA1700", "watts": 253},
+  {"id": "MB-0201", "kind": "motherboard", "name": "ASUS PRIME B760M-A AX", "price": 139.99, "socket": "LGA1700", "memory": "DDR5"},
+  {"id": "MB-0202", "kind": "motherboard", "name": "ASUS PRIME B650M-A AX II", "price": 149.99, "socket": "AM5", "memory": "DDR5"},
+  {"id": "MB-0203", "kind": "motherboard", "name": "ASUS PRIME B760M-A D4-CSM", "price": 119.99, "socket": "LGA1700", "memory": "DDR4"},
+  {"id": "MB-0204", "kind": "motherboard", "name": "ASUS PRIME B850-PLUS WIFI", "price": 199.99, "socket": "AM5", "memory": "DDR5"},
+  {"id": "MB-0205", "kind": "motherboard", "name": "ASUS TUF GAMING B760-PLUS WIFI", "price": 169.99, "socket": "LGA1700", "memory": "DDR5"},
+  {"id": "MB-0206", "kind": "motherboard", "name": "ASUS ROG STRIX B850-I GAMING WIFI", "price": 339.99, "socket": "AM5", "memory": "DDR5"},
+  {"id": "RAM-0301", "kind": "memory", "name": "Corsair VENGEANCE 16GB (2x8GB) DDR5 6000MT/s CL36", "price": 249.99, "memory": "DDR5"},
+  {"id": "RAM-0302", "kind": "memory", "name": "Corsair VENGEANCE LPX 16GB (2 x 8GB) DDR4 3200MHz C16", "price": 149.99, "memory": "DDR4"},
+  {"id": "RAM-0303", "kind": "memory", "name": "Corsair VENGEANCE 32GB (2x16GB) DDR5 6000MT/s CL38", "price": 577.99, "memory": "DDR5"},
+  {"id": "RAM-0304", "kind": "memory", "name": "Corsair VENGEANCE LPX 32GB (2 x 16GB) DDR4 3200MHz C16", "price": 269.99, "memory": "DDR4"},
+  {"id": "RAM-0305", "kind": "memory", "name": "Corsair VENGEANCE 16GB (2x8GB) DDR5 5200MT/s CL40", "price": 303.99, "memory": "DDR5"},
+  {"id": "GPU-0401", "kind": "graphics card", "name": "ASUS TUF Gaming GeForce RTX 5080 16GB GDDR7 OC Edition", "price": 2099.99, "length": 348, "watts": 360},
+  {"id": "GPU-0402", "kind": "graphics card", "name": "Intel Arc B580 graphics (Intel's own card)", "price": 249.0, "length": 272, "watts": 190},
+  {"id": "GPU-0403", "kind": "graphics card", "name": "ASUS Dual GeForce RTX 5060 8GB GDDR7 OC Edition", "price": 519.99, "length": 228, "watts": 145},
+  {"id": "GPU-0404", "kind": "graphics card", "name": "ASUS PRIME GeForce RTX 5070 Ti 16GB GDDR7", "price": 1299.99, "length": 304, "watts": 300},
+  {"id": "GPU-0405", "kind": "graphics card", "name": "ASUS TUF Gaming GeForce RTX 5060 Ti 16GB GDDR7 OC Edition", "price": 899.99, "length": 302, "watts": 180},
+  {"id": "CASE-0501", "kind": "case", "name": "ASUS Prime AP201 MicroATX Case", "price": 79.99, "maxLength": 338},
+  {"id": "CASE-0502", "kind": "case", "name": "NZXT H3 Flow", "price": 59.99, "maxLength": 377},
+  {"id": "CASE-0503", "kind": "case", "name": "NZXT H5 Flow", "price": 94.99, "maxLength": 410},
+  {"id": "CASE-0504", "kind": "case", "name": "Corsair FRAME 4000D Modular Mid-Tower PC Case", "price": 104.99, "maxLength": 430},
+  {"id": "CASE-0505", "kind": "case", "name": "NZXT H2 Flow", "price": 149.99, "maxLength": 331},
+  {"id": "PSU-0601", "kind": "power supply", "name": "Corsair CX Series CX650", "price": 79.99, "watts": 650},
+  {"id": "PSU-0602", "kind": "power supply", "name": "Corsair RMe Series RM850e", "price": 109.99, "watts": 850},
+  {"id": "PSU-0603", "kind": "power supply", "name": "Corsair RMe Series RM750e", "price": 89.99, "watts": 750},
+  {"id": "PSU-0604", "kind": "power supply", "name": "Corsair SF Series SF750", "price": 159.99, "watts": 750},
+];
+const byId = Object.fromEntries(PARTS.map(p => [p.id, p]));
+const good = location.hash === '#good';
+const SOLD_OUT = good ? [] : ['MB-0201'];
+const start = good
+  ? ['CPU-0101', 'MB-0201', 'RAM-0301', 'GPU-0402', 'CASE-0502', 'PSU-0601']
+  : ['CPU-0101', 'MB-0202', 'RAM-0301', 'CASE-0502'];
+const chosen = {};
+start.forEach(id => chosen[byId[id].kind] = byId[id]);
+
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const money = n => '$' + n.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const list = kind => PARTS.filter(p => p.kind === kind);
+const soldOut = p => SOLD_OUT.includes(p.id);
+const missing = () => KINDS.filter(k => !chosen[k]);
+const total = () => money(KINDS.reduce((sum, k) => sum + (chosen[k] ? chosen[k].price : 0), 0));
+
+// R-01 to R-04, in the words of the FSD.
+function problems(b) {
+  const cpu = b.processor, mb = b.motherboard, ram = b.memory;
+  const gpu = b['graphics card'], box = b.case, psu = b['power supply'], out = [];
+  if (cpu && mb && cpu.socket !== mb.socket) out.push({rule: 1, kinds: ['processor', 'motherboard'],
+    text: `The processor does not fit the motherboard: ${cpu.name} needs socket ${cpu.socket}, ${mb.name} has socket ${mb.socket}.`});
+  if (ram && mb && ram.memory !== mb.memory) out.push({rule: 2, kinds: ['motherboard', 'memory'],
+    text: `The memory does not fit the motherboard: ${ram.name} is ${ram.memory}, ${mb.name} takes ${mb.memory}.`});
+  if (gpu && box && gpu.length > box.maxLength) out.push({rule: 3, kinds: ['graphics card', 'case'],
+    text: `The graphics card does not fit the case: ${gpu.name} is ${gpu.length} mm long, ${box.name} takes up to ${box.maxLength} mm.`});
+  if (cpu && gpu && psu) {
+    const need = cpu.watts + gpu.watts;
+    if (psu.watts * 10 < need * 13) out.push({rule: 4, kinds: ['processor', 'graphics card', 'power supply'],
+      text: `The power supply is too weak: ${cpu.name} (${cpu.watts} W) and ${gpu.name} (${gpu.watts} W) need ${need} W together, ${Math.ceil(need * 13 / 10)} W with the 30% reserve. ${psu.name} gives ${psu.watts} W.`});
+  }
+  return out;
+}
+// The texts next to one part: it is compared with the parts in the other places (R-07).
+const reasons = p => problems({...chosen, [p.kind]: p}).filter(x => x.kinds.includes(p.kind)).map(x => x.text);
+
+const facts = p => ({
+  'processor': () => `${p.socket}, ${p.watts} W`,
+  'motherboard': () => `${p.socket}, ${p.memory}`,
+  'memory': () => p.memory,
+  'graphics card': () => `${p.length} mm, ${p.watts} W`,
+  'case': () => `Graphics card up to ${p.maxLength} mm`,
+  'power supply': () => `${p.watts} W`,
+})[p.kind]();
+
+const missingText = () => missing().length ? `<p>Still missing: ${missing().join(', ')}.</p>` : '';
+const DRIVES = '<p>We do not sell drives and coolers.</p>';
+const DEMO = 'Demo shop: nothing is sold here. Do not enter real personal data. This shop is not connected with the makers of the parts.';
+document.querySelector('.demo').textContent = DEMO;
+
+document.addEventListener('click', e => {
+  const button = e.target.closest('[data-part]');
+  if (!button) return;
+  const part = byId[button.dataset.part];
+  if (soldOut(part)) return;
+  chosen[part.kind] = part;
+  render(part.kind);
+  document.querySelector(`[data-part="${part.id}"]`).focus({preventScroll: true});
+});
+
+// The row that each text of R-01 to R-04 stands above: the parts it compares are neighbours.
+const ABOVE = {1: 'motherboard', 2: 'memory', 3: 'case', 4: 'power supply'};
+const reel = k => document.querySelector(`.reel[data-kind="${k}"]`);
+function centre(kind, smooth) {
+  const r = reel(kind), card = r.querySelector('[aria-pressed=true], .none');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  r.scrollTo({left: card.offsetLeft - (r.clientWidth - card.offsetWidth) / 2, behavior: smooth && !calm ? 'smooth' : 'instant'});
+}
+function render(changed) {
+  const at = Object.fromEntries(KINDS.map(k => [k, reel(k) ? reel(k).scrollLeft : 0]));
+  const bad = problems(chosen);
+  document.getElementById('stack').innerHTML = KINDS.map(k => {
+    const cards = list(k).map(p => `<button type="button" class="card" data-part="${p.id}" aria-pressed="${chosen[k] === p}" aria-disabled="${soldOut(p)}">
+      ${soldOut(p) ? '<span class="tag">Sold out</span>' : ''}<span class="name">${p.name}</span>
+      <span class="facts">${facts(p)}</span><span class="price">${money(p.price)}</span>
+      ${chosen[k] === p ? '' : reasons(p).map(t => `<span class="why">${t}</span>`).join('')}</button>`);
+    if (!chosen[k]) cards.splice(2, 0, `<div class="card none">Still missing: ${k}</div>`);
+    return bad.filter(x => ABOVE[x.rule] === k).map(x => `<p class="joint" role="status">${x.text}</p>`).join('') +
+      `<section class="rowwrap"><h2>${cap(k)}</h2><button type="button" class="arrow prev" data-move="-1" aria-label="Back">&lsaquo;</button>
+       <div class="reel" data-kind="${k}">${cards.join('')}</div><button type="button" class="arrow next" data-move="1" aria-label="Next">&rsaquo;</button></section>`;
+  }).join('');
+  document.getElementById('missing').innerHTML = missingText() + DRIVES;
+  document.getElementById('total').textContent = 'Total: ' + total();
+  KINDS.forEach(k => { if (changed) reel(k).scrollLeft = at[k]; else centre(k); });
+  if (changed) centre(changed, true);
+}
+document.addEventListener('click', e => {
+  const arrow = e.target.closest('[data-move]');
+  if (!arrow) return;
+  const r = arrow.parentElement.querySelector('.reel');
+  r.scrollBy({left: arrow.dataset.move * (r.querySelector('.card').offsetWidth + 12), behavior: 'smooth'});
+});
+addEventListener('resize', () => KINDS.forEach(k => centre(k)));
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup A: the open case</title>
+<style>
+:root { --mat:#17594a; --line:#2b6d5d; --chalk:#f4f0df; --ink:#16302a; --soft:#52665f; --page:#e9eee8; --bad:#a32a16; --badbg:#ffd8cc; --sun:#ffd23f; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { background:var(--page); color:var(--ink); font:16px/1.4 "Avenir Next","Segoe UI",Roboto,sans-serif; }
+button { font:inherit; color:inherit; text-align:left; cursor:pointer; }
+:focus-visible { outline:3px solid #0b6bcb; outline-offset:2px; }
+header { max-width:1232px; margin:auto; padding:16px 24px; display:flex; gap:32px; align-items:baseline; justify-content:space-between; }
+.brand { font-weight:700; font-size:20px; }
+.demo { font-size:13px; color:var(--soft); }
+main { max-width:1232px; margin:auto; padding:0 24px 24px; display:grid; grid-template-columns:660px minmax(0,1fr); gap:32px; align-items:start; }
+h1 { font-size:32px; line-height:1.15; font-weight:700; margin-bottom:12px; }
+.mat { background-color:var(--mat); border-radius:14px; padding:14px;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px); background-size:28px 28px; }
+.mat svg { display:block; width:100%; height:auto; }
+.problem { background:var(--badbg); color:var(--bad); font-weight:600; border-radius:8px; padding:12px 14px; margin-bottom:12px; }
+
+svg text { font-size:19px; font-weight:600; fill:var(--ink); }
+svg g[data-place] { cursor:pointer; }
+.shape { fill:var(--chalk); stroke:var(--ink); stroke-width:2; }
+.empty .shape { fill:var(--mat); stroke:var(--chalk); stroke-dasharray:9 7; }
+.empty text, .box text { fill:var(--chalk); }
+.box .shape { fill:#0f4538; fill-opacity:.55; stroke:var(--chalk); stroke-width:4; }
+.board .shape { fill:#b9d3bd; }
+.board.empty .shape { fill:#1d6453; }
+.wrong .shape { stroke:#ff6a4d; stroke-width:5; }
+.open .shape { stroke:var(--sun); stroke-width:5; }
+.wrong.open .shape { stroke:#ff6a4d; }
+.detail { fill:none; stroke:var(--ink); stroke-width:2; opacity:.45; }
+.box .detail { stroke:var(--chalk); }
+.empty .detail { display:none; }
+.gap { fill:#7fa78a; stroke:#ff6a4d; stroke-width:3; stroke-dasharray:6 5; }
+.limit { stroke:#ff6a4d; stroke-width:4; }
+
+.places { margin-top:12px; background:#fff; border-radius:14px; padding:6px; list-style:none; }
+.places button { width:100%; border:0; background:none; border-radius:9px; padding:7px 10px; display:grid; grid-template-columns:120px 1fr auto; gap:12px; font-size:15px; }
+.places button:hover { background:#f1f4ee; }
+.places [aria-pressed=true] { background:#fff1b8; }
+.places b { font-weight:600; }
+.places .none { color:var(--soft); }
+.places .bad { color:var(--bad); }
+.price { font-variant-numeric:tabular-nums; white-space:nowrap; }
+
+h2 { font-size:24px; margin:4px 0 14px; }
+.parts { list-style:none; display:grid; gap:10px; }
+.parts button { width:100%; background:#fff; border:2px solid transparent; border-radius:12px; padding:13px 16px; display:grid; grid-template-columns:1fr auto; gap:2px 16px; }
+.parts button:hover { border-color:#9fb8ad; }
+.parts [aria-pressed=true] { border-color:var(--mat); background:#e1efe6; }
+.parts .name { font-weight:600; }
+.parts .facts { color:var(--soft); font-size:14px; }
+.parts .why { grid-column:1/-1; color:var(--bad); font-size:14px; margin-top:5px; }
+.parts [aria-disabled=true] { background:none; border:2px dashed #a9b8b0; cursor:not-allowed; }
+.parts [aria-disabled=true] .name { color:var(--soft); }
+.tag { font-size:14px; font-weight:700; text-align:right; }
+
+.pay { position:sticky; bottom:0; background:var(--ink); color:#fff; }
+.pay div { max-width:1232px; margin:auto; padding:14px 24px; display:flex; justify-content:flex-end; align-items:center; gap:28px; }
+.pay #missing { flex:1; }
+.pay strong { font-size:24px; font-variant-numeric:tabular-nums; }
+.pay button { background:var(--sun); color:var(--ink); border:0; border-radius:10px; padding:13px 22px; font-weight:700; }
+
+@media (max-width:1100px) {
+  main { grid-template-columns:minmax(0,1fr); gap:24px; }
+}
+@media (max-width:700px) {
+  header { padding:12px 14px; display:block; }
+  .demo { font-size:12px; margin-top:2px; }
+  main { padding:0 12px 20px; }
+  h1 { font-size:26px; }
+  .mat { padding:8px; }
+  svg text { font-size:22px; }
+  .places button { grid-template-columns:1fr auto; gap:0 12px; }
+  .places button b { grid-column:1/-1; font-size:13px; }
+  .pay div { padding:10px 12px; gap:6px 12px; justify-content:space-between; flex-wrap:wrap; }
+  .pay #missing { flex:1 0 100%; font-size:13px; }
+  .pay strong { font-size:18px; white-space:nowrap; }
+  .pay button { padding:11px 12px; font-size:15px; }
+}
+</style>
+</head>
+<body>
+<header><div class="brand">DemoParts</div><p class="demo"></p></header>
+<main>
+  <section>
+    <h1>Build your PC</h1>
+    <div aria-live="polite" id="problems"></div>
+    <div class="mat" id="drawing"></div>
+    <ul class="places" id="places"></ul>
+  </section>
+  <section id="picker"></section>
+</main>
+<div class="pay"><div><section id="missing"></section><strong id="total"></strong><button type="button">Put the build in the cart</button></div></div>
+
+<script>
+// Sold out in this mockup: MB-0201, the example of R-16.
+// Add #good to the address to see the good build with nothing sold out.
+const KINDS = ['processor', 'motherboard', 'memory', 'graphics card', 'case', 'power supply'];
+const PARTS = [
+  {"id": "CPU-0101", "kind": "processor", "name": "Intel Core i5-12400F processor", "price": 194.0, "socket": "LGA1700", "watts": 117},
+  {"id": "CPU-0102", "kind": "processor", "name": "AMD Ryzen 9 7900X", "price": 549.0, "socket": "AM5", "watts": 170},
+  {"id": "CPU-0103", "kind": "processor", "name": "AMD Ryzen 5 7600", "price": 229.0, "socket": "AM5", "watts": 65},
+  {"id": "CPU-0104", "kind": "processor", "name": "AMD Ryzen 7 7700", "price": 329.0, "socket": "AM5", "watts": 65},
+  {"id": "CPU-0105", "kind": "processor", "name": "Intel Core i5 processor 14600K", "price": 329.0, "socket": "LGA1700", "watts": 181},
+  {"id": "CPU-0106", "kind": "processor", "name": "Intel Core i7 processor 14700K", "price": 419.0, "socket": "LGA1700", "watts": 253},
+  {"id": "MB-0201", "kind": "motherboard", "name": "ASUS PRIME B760M-A AX", "price": 139.99, "socket": "LGA1700", "memory": "DDR5"},
+  {"id": "MB-0202", "kind": "motherboard", "name": "ASUS PRIME B650M-A AX II", "price": 149.99, "socket": "AM5", "memory": "DDR5"},
+  {"id": "MB-0203", "kind": "motherboard", "name": "ASUS PRIME B760M-A D4-CSM", "price": 119.99, "socket": "LGA1700", "memory": "DDR4"},
+  {"id": "MB-0204", "kind": "motherboard", "name": "ASUS PRIME B850-PLUS WIFI", "price": 199.99, "socket": "AM5", "memory": "DDR5"},
+  {"id": "MB-0205", "kind": "motherboard", "name": "ASUS TUF GAMING B760-PLUS WIFI", "price": 169.99, "socket": "LGA1700", "memory": "DDR5"},
+  {"id": "MB-0206", "kind": "motherboard", "name": "ASUS ROG STRIX B850-I GAMING WIFI", "price": 339.99, "socket": "AM5", "memory": "DDR5"},
+  {"id": "RAM-0301", "kind": "memory", "name": "Corsair VENGEANCE 16GB (2x8GB) DDR5 6000MT/s CL36", "price": 249.99, "memory": "DDR5"},
+  {"id": "RAM-0302", "kind": "memory", "name": "Corsair VENGEANCE LPX 16GB (2 x 8GB) DDR4 3200MHz C16", "price": 149.99, "memory": "DDR4"},
+  {"id": "RAM-0303", "kind": "memory", "name": "Corsair VENGEANCE 32GB (2x16GB) DDR5 6000MT/s CL38", "price": 577.99, "memory": "DDR5"},
+  {"id": "RAM-0304", "kind": "memory", "name": "Corsair VENGEANCE LPX 32GB (2 x 16GB) DDR4 3200MHz C16", "price": 269.99, "memory": "DDR4"},
+  {"id": "RAM-0305", "kind": "memory", "name": "Corsair VENGEANCE 16GB (2x8GB) DDR5 5200MT/s CL40", "price": 303.99, "memory": "DDR5"},
+  {"id": "GPU-0401", "kind": "graphics card", "name": "ASUS TUF Gaming GeForce RTX 5080 16GB GDDR7 OC Edition", "price": 2099.99, "length": 348, "watts": 360},
+  {"id": "GPU-0402", "kind": "graphics card", "name": "Intel Arc B580 graphics (Intel's own card)", "price": 249.0, "length": 272, "watts": 190},
+  {"id": "GPU-0403", "kind": "graphics card", "name": "ASUS Dual GeForce RTX 5060 8GB GDDR7 OC Edition", "price": 519.99, "length": 228, "watts": 145},
+  {"id": "GPU-0404", "kind": "graphics card", "name": "ASUS PRIME GeForce RTX 5070 Ti 16GB GDDR7", "price": 1299.99, "length": 304, "watts": 300},
+  {"id": "GPU-0405", "kind": "graphics card", "name": "ASUS TUF Gaming GeForce RTX 5060 Ti 16GB GDDR7 OC Edition", "price": 899.99, "length": 302, "watts": 180},
+  {"id": "CASE-0501", "kind": "case", "name": "ASUS Prime AP201 MicroATX Case", "price": 79.99, "maxLength": 338},
+  {"id": "CASE-0502", "kind": "case", "name": "NZXT H3 Flow", "price": 59.99, "maxLength": 377},
+  {"id": "CASE-0503", "kind": "case", "name": "NZXT H5 Flow", "price": 94.99, "maxLength": 410},
+  {"id": "CASE-0504", "kind": "case", "name": "Corsair FRAME 4000D Modular Mid-Tower PC Case", "price": 104.99, "maxLength": 430},
+  {"id": "CASE-0505", "kind": "case", "name": "NZXT H2 Flow", "price": 149.99, "maxLength": 331},
+  {"id": "PSU-0601", "kind": "power supply", "name": "Corsair CX Series CX650", "price": 79.99, "watts": 650},
+  {"id": "PSU-0602", "kind": "power supply", "name": "Corsair RMe Series RM850e", "price": 109.99, "watts": 850},
+  {"id": "PSU-0603", "kind": "power supply", "name": "Corsair RMe Series RM750e", "price": 89.99, "watts": 750},
+  {"id": "PSU-0604", "kind": "power supply", "name": "Corsair SF Series SF750", "price": 159.99, "watts": 750},
+];
+const byId = Object.fromEntries(PARTS.map(p => [p.id, p]));
+const good = location.hash === '#good';
+const SOLD_OUT = good ? [] : ['MB-0201'];
+const start = good
+  ? ['CPU-0101', 'MB-0201', 'RAM-0301', 'GPU-0402', 'CASE-0502', 'PSU-0601']
+  : ['CPU-0101', 'MB-0202', 'RAM-0301', 'CASE-0502'];
+const chosen = {};
+start.forEach(id => chosen[byId[id].kind] = byId[id]);
+
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const money = n => '$' + n.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const list = kind => PARTS.filter(p => p.kind === kind);
+const soldOut = p => SOLD_OUT.includes(p.id);
+const missing = () => KINDS.filter(k => !chosen[k]);
+const total = () => money(KINDS.reduce((sum, k) => sum + (chosen[k] ? chosen[k].price : 0), 0));
+
+// R-01 to R-04, in the words of the FSD.
+function problems(b) {
+  const cpu = b.processor, mb = b.motherboard, ram = b.memory;
+  const gpu = b['graphics card'], box = b.case, psu = b['power supply'], out = [];
+  if (cpu && mb && cpu.socket !== mb.socket) out.push({rule: 1, kinds: ['processor', 'motherboard'],
+    text: `The processor does not fit the motherboard: ${cpu.name} needs socket ${cpu.socket}, ${mb.name} has socket ${mb.socket}.`});
+  if (ram && mb && ram.memory !== mb.memory) out.push({rule: 2, kinds: ['motherboard', 'memory'],
+    text: `The memory does not fit the motherboard: ${ram.name} is ${ram.memory}, ${mb.name} takes ${mb.memory}.`});
+  if (gpu && box && gpu.length > box.maxLength) out.push({rule: 3, kinds: ['graphics card', 'case'],
+    text: `The graphics card does not fit the case: ${gpu.name} is ${gpu.length} mm long, ${box.name} takes up to ${box.maxLength} mm.`});
+  if (cpu && gpu && psu) {
+    const need = cpu.watts + gpu.watts;
+    if (psu.watts * 10 < need * 13) out.push({rule: 4, kinds: ['processor', 'graphics card', 'power supply'],
+      text: `The power supply is too weak: ${cpu.name} (${cpu.watts} W) and ${gpu.name} (${gpu.watts} W) need ${need} W together, ${Math.ceil(need * 13 / 10)} W with the 30% reserve. ${psu.name} gives ${psu.watts} W.`});
+  }
+  return out;
+}
+// The texts next to one part: it is compared with the parts in the other places (R-07).
+const reasons = p => problems({...chosen, [p.kind]: p}).filter(x => x.kinds.includes(p.kind)).map(x => x.text);
+
+const facts = p => ({
+  'processor': () => `${p.socket}, ${p.watts} W`,
+  'motherboard': () => `${p.socket}, ${p.memory}`,
+  'memory': () => p.memory,
+  'graphics card': () => `${p.length} mm, ${p.watts} W`,
+  'case': () => `Graphics card up to ${p.maxLength} mm`,
+  'power supply': () => `${p.watts} W`,
+})[p.kind]();
+
+const missingText = () => missing().length ? `<p>Still missing: ${missing().join(', ')}.</p>` : '';
+const DRIVES = '<p>We do not sell drives and coolers.</p>';
+const DEMO = 'Demo shop: nothing is sold here. Do not enter real personal data. This shop is not connected with the makers of the parts.';
+document.querySelector('.demo').textContent = DEMO;
+
+document.addEventListener('click', e => {
+  const button = e.target.closest('[data-part]');
+  if (!button) return;
+  const part = byId[button.dataset.part];
+  if (soldOut(part)) return;
+  chosen[part.kind] = part;
+  render(part.kind);
+  document.querySelector(`[data-part="${part.id}"]`).focus({preventScroll: true});
+});
+
+let open = 'motherboard';
+
+// The open case. One unit of the drawing is one millimetre for the length of the graphics card.
+function drawing() {
+  const bad = problems(chosen), wrongRule = n => bad.some(x => x.rule === n);
+  const wrongKind = k => bad.some(x => x.kinds.includes(k));
+  const g = (kind, extra, inner) => `<g data-place="${kind}" class="${extra} ${chosen[kind] ? '' : 'empty'} ${wrongKind(kind) ? 'wrong' : ''} ${open === kind ? 'open' : ''}">${inner}</g>`;
+  const {processor: cpu, motherboard: mb, memory: ram, 'graphics card': gpu, case: box} = chosen;
+  const long = gpu ? gpu.length : 272;
+  const cpuMove = wrongRule(1) ? 'translate(-64 -28) rotate(-7 210 145)' : '';
+  const ramMove = wrongRule(2) ? 'translate(34 -22) rotate(7 335 155)' : '';
+  return `<svg viewBox="0 0 640 550" aria-hidden="true">
+    ${g('case', 'box', `<rect class="shape" x="20" y="14" width="600" height="522" rx="16"/>
+      <circle class="detail" cx="555" cy="110" r="42"/><circle class="detail" cx="555" cy="110" r="9"/>
+      <circle class="detail" cx="555" cy="215" r="42"/><circle class="detail" cx="555" cy="215" r="9"/>
+      <text x="598" y="508" text-anchor="end">Case</text>`)}
+    ${g('motherboard', 'board', `<rect class="shape" x="60" y="44" width="350" height="350" rx="6"/>
+      <path class="detail" d="M80 345H250M80 352H250"/>
+      <text x="76" y="380">Motherboard${mb ? ' ' + mb.socket : ''}</text>`)}
+    ${wrongRule(1) ? `<rect class="gap" x="150" y="85" width="120" height="120" rx="4"/><text x="262" y="196" text-anchor="end">${mb.socket}</text>` : ''}
+    ${g('processor', '', `<g transform="${cpuMove}"><rect class="shape" x="150" y="85" width="120" height="120" rx="8"/>
+      <text x="210" y="${cpu ? 140 : 151}" text-anchor="middle">Processor</text>
+      ${cpu ? `<text x="210" y="166" text-anchor="middle">${cpu.socket}</text>` : ''}</g>`)}
+    ${wrongRule(2) ? '<rect class="gap" x="306" y="70" width="28" height="170"/><rect class="gap" x="342" y="70" width="28" height="170"/>' : ''}
+    ${g('memory', '', `<rect x="296" y="60" width="86" height="190" fill="transparent"/><g transform="${ramMove}">
+      <rect class="shape" x="306" y="70" width="28" height="170" rx="3"/><rect class="shape" x="342" y="70" width="28" height="170" rx="3"/>
+      <text transform="translate(327 155) rotate(-90)" text-anchor="middle">Memory</text>
+      ${ram ? `<text transform="translate(363 155) rotate(-90)" text-anchor="middle">${ram.memory}</text>` : ''}</g>`)}
+    ${g('graphics card', '', `<rect class="shape" x="60" y="264" width="${long}" height="66" rx="8"/>
+      <text x="76" y="304">Graphics card${gpu ? ' ' + gpu.length + ' mm' : ''}</text>`)}
+    ${wrongRule(3) ? `<path class="limit" d="M${60 + box.maxLength} 246V348"/>` : ''}
+    ${g('power supply', '', `<rect class="shape" x="60" y="420" width="220" height="92" rx="8"/>
+      <text x="170" y="473" text-anchor="middle">Power supply</text>`)}
+  </svg>`;
+}
+
+function render() {
+  const bad = problems(chosen);
+  document.getElementById('problems').innerHTML = bad.map(x => `<p class="problem">${x.text}</p>`).join('');
+  document.getElementById('drawing').innerHTML = drawing();
+  document.getElementById('places').innerHTML = KINDS.map(k => {
+    const p = chosen[k], wrong = bad.some(x => x.kinds.includes(k));
+    return `<li><button type="button" data-place="${k}" aria-pressed="${open === k}"><b>${cap(k)}</b>` +
+      (p ? `<span class="${wrong ? 'bad' : ''}">${p.name}</span><span class="price">${money(p.price)}</span>` : '<span class="none">Still missing</span>') + '</button></li>';
+  }).join('');
+  document.getElementById('missing').innerHTML = missingText() + DRIVES;
+  document.getElementById('picker').innerHTML = `<h2>${cap(open)}</h2><ul class="parts">` + list(open).map(p =>
+    `<li><button type="button" data-part="${p.id}" aria-pressed="${chosen[open] === p}" aria-disabled="${soldOut(p)}">
+      <span class="name">${p.name}</span><span class="price">${money(p.price)}</span>
+      <span class="facts">${facts(p)}</span>${soldOut(p) ? '<span class="tag">Sold out</span>' : ''}
+      ${reasons(p).map(t => `<span class="why">${t}</span>`).join('')}</button></li>`).join('') + '</ul>';
+  document.getElementById('total').textContent = 'Total: ' + total();
+}
+document.addEventListener('click', e => {
+  const place = e.target.closest('[data-place]');
+  if (!place) return;
+  open = place.dataset.place;
+  render();
+  document.querySelector(`#places [data-place="${open}"]`).focus({preventScroll: true});
+  if (innerWidth <= 1100) document.getElementById('picker').scrollIntoView();
+});
+render();
+</script>
+</body>
+</html>
