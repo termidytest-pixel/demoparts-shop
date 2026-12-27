@@ -1,5 +1,5 @@
 {% extends "oscar/layout.html" %}
-{% load static %}
+{% load currency_filters static %}
 
 {% block title %}Help me choose{% endblock %}
 
@@ -21,7 +21,17 @@
                 {% for turn in turns %}
                     <li{% if forloop.last %} id="latest"{% endif %}>
                         <div class="message"><span class="sr-only">You: </span>{{ turn.message|linebreaksbr }}</div>
-                        <div class="answer"><span class="sr-only">Answer: </span>{{ turn.answer|linebreaksbr }}</div>
+                        <div class="answer"><span class="sr-only">Answer: </span>{{ turn.answer|linebreaksbr }}
+                            {% if turn.build %}
+                                <ul class="build">
+                                    {% for part in turn.build.parts %}
+                                        <li><span class="kind">{{ part.kind_name|capfirst }}</span> <span class="name">{{ part.name }}</span> <span class="price">{{ part.price|currency }}</span></li>
+                                    {% endfor %}
+                                </ul>
+                                <p class="build-total">Total: {{ turn.build.total|currency }}</p>
+                                <p class="soft">We do not sell drives and coolers.</p>
+                            {% endif %}
+                        </div>
                     </li>
                 {% endfor %}
             </ol>

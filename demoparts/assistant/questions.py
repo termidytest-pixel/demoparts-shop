@@ -1,4 +1,4 @@
-"""What the model may ask the shop. Today: find parts.
+"""What the model may ask the shop. Today: find parts, suggest a build.
 
 The code here gets only what the model wrote, never the page request, so it
 cannot read a customer, a cart or an order.
@@ -37,11 +37,48 @@ FIND_PARTS = {
         'additionalProperties': False,
     },
 }
-QUESTIONS = [FIND_PARTS]
+SUGGEST_BUILD = {
+    'name': 'suggest_build',
+    'description': (
+        'Suggest a full PC: one part of each of the six kinds. This is the only '
+        'way to show a build to the customer. The shop checks that the parts fit '
+        'together, are in stock and are within the limit. If the build passes, the '
+        'shop shows it with names, prices and the total; if not, you get the '
+        'reasons and can try again. You have three tries for one message.'),
+    'strict': True,
+    'input_schema': {
+        'type': 'object',
+        'properties': {
+            **{
+                kind: {
+                    'type': 'string',
+                    'description': f'The part number of the {name}.',
+                } for kind, name in PLACES.items()},
+            'limit': {
+                'anyOf': [{'type': 'number'}, {'type': 'null'}],
+                'description': (
+                    'The most that the customer wants to spend, in dollars, or '
+                    'null if they named no limit.'),
+            },
+            'reason': {
+                'type': 'string',
+                'description': (
+                    'One sentence for the customer that says why this build suits '
+                    'their wish, without dollar amounts.'),
+            },
+        },
+        'required': [*PLACES, 'limit', 'reason'],
+        'additionalProperties': False,
+    },
+}
+QUESTIONS = [FIND_PARTS, SUGGEST_BUILD]
 
 
 def answer_question(question):
-    """Return the answer as the API wants it, also for a question we cannot read."""
+    """Answer find_parts, or say that we cannot read the question.
+
+    A suggested build goes to builds.py instead: its answer can be for the customer.
+    """
     kind, words = question.values.get('kind'), question.values.get('words', '')
     is_readable = (
         question.name == FIND_PARTS['name']
@@ -49,11 +86,16 @@ def answer_question(question):
     answer = (
         {'parts': find_parts(kind, words)} if is_readable
         else {'error': 'The shop cannot read this question.'})
+    return to_result(question, answer, is_error=not is_readable)
+
+
+def to_result(question, answer, is_error):
+    """Return the answer to a question as the API wants it."""
     return {
         'type': 'tool_result',
         'tool_use_id': question.id,
         'content': json.dumps(answer),
-        'is_error': not is_readable,
+        'is_error': is_error,
     }
 
 

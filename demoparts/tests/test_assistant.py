@@ -15,10 +15,13 @@ from django.urls import resolve, reverse
 
 from demoparts.assistant import conversation as conversations
 from demoparts.assistant import limits, model
+from demoparts.assistant.builds import check_suggestion
 from demoparts.assistant.model import Outcome, Question, Reply
 from demoparts.assistant.models import DailyUse, Switch
 from demoparts.assistant.questions import answer_question
-from demoparts.tests.base import GOOD_BUILD, Product, ShopTestCase, StockRecord
+from demoparts.build.parts import PLACES
+from demoparts.tests.base import (
+    GOOD_BUILD, R01_TEXT, R05_TEXT, R17_TEXT, Product, ShopTestCase, StockRecord)
 
 ASK_TEXT = 'Tell us what the PC is for and how much you want to spend.'
 PRIVACY_TEXT = (
@@ -30,6 +33,14 @@ NOT_AVAILABLE_HTML = (
     'The assistant is not available right now. You can choose the parts yourself: '
     '<a href="/build-your-pc/">Build your PC</a>.')
 FIELD = '<textarea'
+NO_BUILD_TEXT = 'We could not find a build that fits. Please change your wish.'
+R21_TEXT = (
+    'The cheapest full PC in our shop costs $852.96 today. '
+    'Do you want to raise your limit?')
+CHEAPEST_BUILD = (
+    'CPU-0101', 'MB-0203', 'RAM-0302', 'GPU-0402', 'CASE-0502', 'PSU-0601')
+BAD_BUILD = ('CPU-0101', 'MB-0202', *GOOD_BUILD[2:])
+REASON = 'The graphics card is quick enough for photos.'
 REAL_ASK_MODEL = model.ask_model  # the tests of the page replace it
 
 
@@ -44,6 +55,20 @@ def find_parts(kind, search):
         content=[{
             'type': 'tool_use', 'id': 'toolu_1', 'name': 'find_parts',
             'input': question.values}])
+
+
+def suggestion(skus=GOOD_BUILD, limit=None, reason=REASON):
+    return {**dict(zip(PLACES, skus)), 'limit': limit, 'reason': reason}
+
+
+def suggest_build(*args, **kwargs):
+    values = suggestion(*args, **kwargs)
+    return Reply(
+        Outcome.QUESTIONS, Decimal('0.001'),
+        questions=(Question('toolu_2', 'suggest_build', values),),
+        content=[{
+            'type': 'tool_use', 'id': 'toolu_2', 'name': 'suggest_build',
+            'input': values}])
 
 
 NOT_CORRECT = Reply(Outcome.NOT_CORRECT, Decimal('0.001'))
@@ -265,6 +290,17 @@ class AssistantPageTests(ShopTestCase):
             find_parts('memory', 'ddr5'), words('Good choice.')]
         self.write('A PC for photos')
         self.assertEqual(self.ask_model.call_count, 2)
+        self.check_what_was_sent(private)
+        # A suggestion that fails is answered with the shop's reasons.
+        self.client.post(reverse('assistant-start-again'))
+        self.ask_model.reset_mock()
+        self.ask_model.side_effect = [
+            suggest_build(('X', 'X', 'RAM-0301', 'X', 'X', 'X')), words('Good choice.')]
+        self.write('A PC for photos')
+        self.assertEqual(self.ask_model.call_count, 2)
+        self.check_what_was_sent(private)
+
+    def check_what_was_sent(self, private):
         # Everything we give to the model, word for word.
         self.assertEqual(self.sent(0), [{'role': 'user', 'content': 'A PC for photos'}])
         for call in self.ask_model.call_args_list:
@@ -279,6 +315,125 @@ class AssistantPageTests(ShopTestCase):
             for sku in GOOD_BUILD:
                 if not sku.startswith('RAM'):
                     self.assertNotIn(sku, sent)
+
+    def test_r20_page_shows_the_build(self):
+        self.ask_model.side_effect = [
+            find_parts(None, ''), suggest_build(limit=1000)]
+        response = self.write('A small PC for photos, up to 1,000 dollars')
+        for text in (REASON, 'Total: $972.96', 'We do not sell drives and coolers.',
+                     'Intel Core i5-12400F processor', '$194.00', 'Power supply'):
+            self.assertContains(response, text, count=1)
+        self.assertEqual(response.content.decode().count('class="price"'), 6)
+        self.assertContains(response, FIELD)
+        # The shop ends the message: the model cannot add words to the build.
+        self.assertEqual(self.ask_model.call_count, 2)
+        self.assertContains(self.page(), 'Total: $972.96')
+
+    def test_r20_names_and_prices_come_from_the_database(self):
+        Product.objects.filter(upc='CPU-0101').update(title='A renamed processor')
+        StockRecord.objects.filter(partner_sku='CPU-0101').update(price='1194.00')
+        self.ask_model.return_value = suggest_build()
+        response = self.write('A PC for photos')
+        self.assertContains(response, 'A renamed processor')
+        self.assertContains(response, '$1,194.00')
+        self.assertContains(response, 'Total: $1,972.96')
+        # The build stays as it was shown, also after a new price.
+        StockRecord.objects.filter(partner_sku='CPU-0101').update(price='194.00')
+        self.assertContains(self.page(), 'Total: $1,972.96')
+
+    def test_r20_reason_is_never_html(self):
+        self.ask_model.return_value = suggest_build(reason='<b>bold</b>')
+        self.assertNotContains(self.write('A PC for photos'), '<b>bold')
+
+    def test_r20_build_that_does_not_fit_is_never_shown(self):
+        self.ask_model.side_effect = [suggest_build(BAD_BUILD), suggest_build()]
+        response = self.write('A PC for photos')
+        self.assertContains(response, 'Total: $972.96')
+        self.assertNotContains(response, 'ASUS PRIME B650M-A AX II')
+        self.assertNotContains(response, 'does not fit')
+        [result] = self.sent()[-1]['content']
+        self.assertEqual(result['tool_use_id'], 'toolu_2')
+        self.assertTrue(result['is_error'])
+        self.assertEqual(
+            json.loads(result['content']), {'not_shown_because': [R01_TEXT]})
+
+    def test_r20_three_tries_for_one_message(self):
+        self.ask_model.return_value = suggest_build(BAD_BUILD)
+        for message in (1, 2):  # the next message has three tries again
+            response = self.write('A PC for photos')
+            self.assertContains(response, NO_BUILD_TEXT, count=message)
+            self.assertNotContains(response, 'Total:')
+            self.assertContains(response, FIELD)
+            self.assertEqual(self.ask_model.call_count, 3 * message)
+        self.ask_model.side_effect = [
+            suggest_build(BAD_BUILD), suggest_build(BAD_BUILD), suggest_build()]
+        self.assertContains(self.write('Once more'), 'Total: $972.96')
+
+    def test_r20_two_builds_in_one_answer_are_two_tries(self):
+        bad, good = suggest_build(BAD_BUILD), suggest_build()
+        self.ask_model.return_value = Reply(
+            Outcome.QUESTIONS, Decimal('0.001'), content=[*bad.content, *good.content],
+            questions=(*bad.questions, *good.questions))
+        self.assertContains(self.write('A PC for photos'), 'Total: $972.96')
+        self.ask_model.return_value = Reply(
+            Outcome.QUESTIONS, Decimal('0.001'), content=bad.content * 2,
+            questions=bad.questions * 2)
+        self.ask_model.reset_mock()
+        self.assertContains(self.write('Another one'), NO_BUILD_TEXT)
+        self.assertEqual(self.ask_model.call_count, 2)
+        self.assertEqual(len(self.sent()[-1]['content']), 2)  # each has its answer
+
+    def test_r20_no_build_is_possible(self):
+        StockRecord.objects.filter(
+            partner_sku__startswith='RAM').update(num_in_stock=0)
+        self.ask_model.return_value = suggest_build(limit=1000)
+        response = self.write('A PC for photos')
+        self.assertContains(response, NO_BUILD_TEXT)
+        self.assertNotContains(response, 'Total:')
+        self.assertEqual(self.ask_model.call_count, 1)  # another try cannot help
+
+    def test_r21_limit_is_too_low(self):
+        self.ask_model.return_value = suggest_build(limit=700)
+        response = self.write('A PC for games, 700 dollars')
+        self.assertContains(response, R21_TEXT)
+        self.assertNotContains(response, 'Total:')
+        self.assertNotContains(response, REASON)
+        self.assertEqual(self.ask_model.call_count, 1)
+
+    def test_r21_customer_agrees_to_the_price(self):
+        self.ask_model.return_value = suggest_build(limit=700)
+        self.write('A PC for games, 700 dollars')
+        self.ask_model.side_effect = [
+            suggest_build(limit=852.96), suggest_build(CHEAPEST_BUILD, limit=852.96)]
+        response = self.write('Yes')
+        self.assertContains(response, 'Total: $852.96')
+        self.assertNotContains(response, 'Total: $972.96')
+        self.assertEqual(self.sent()[1], {'role': 'assistant', 'content': R21_TEXT})
+        # A build over the limit: the model reads which one is within it.
+        self.assertIn(', '.join(CHEAPEST_BUILD), self.sent()[-1]['content'][0]['content'])
+
+    def test_r17_broken_check_shows_its_text_and_no_build(self):
+        self.ask_model.return_value = suggest_build(limit=700)
+        with self.broken_check() as log:
+            response = self.write('A PC for photos')
+        self.assertContains(response, R17_TEXT)
+        for text in ('Total:', REASON, NO_BUILD_TEXT, 'The cheapest full PC'):
+            self.assertNotContains(response, text)
+        self.assertEqual(self.ask_model.call_count, 1)
+        self.assertEqual(len(log.records), 1)
+        self.ask_model.return_value = suggest_build()
+        self.assertContains(self.write('Again, please'), 'Total: $972.96')
+
+    def test_model_gets_the_shown_build_in_the_next_message(self):
+        self.ask_model.return_value = suggest_build()
+        self.write('A PC for photos')
+        self.ask_model.return_value = words('Good choice.')
+        self.write('A cheaper one')
+        shown = self.sent()[1]['content']
+        self.assertIn(REASON, shown)
+        for sku in GOOD_BUILD:
+            self.assertIn(sku, shown)
+        self.assertIn('Total: $972.96', shown)
 
     def test_r25_conversation_is_not_in_the_database(self):
         self.sign_in()
@@ -331,6 +486,75 @@ class AssistantPageTests(ShopTestCase):
     def test_page_is_not_one_transaction(self):
         view = resolve(reverse('assistant')).func
         self.assertEqual(view._non_atomic_requests, {'default'})
+
+
+class CheckSuggestionTests(ShopTestCase):
+    """The check of one suggested build (R-20, R-21), without a page or a model."""
+
+    def sell_out(self, *skus):
+        StockRecord.objects.filter(partner_sku__in=skus).update(num_in_stock=0)
+
+    def test_r20_build_at_exactly_the_limit_passes(self):
+        for limit in (972.96, 973, None):
+            with self.subTest(limit=limit):
+                build = check_suggestion(suggestion(limit=limit)).build
+                self.assertEqual([part.sku for part in build.parts], list(GOOD_BUILD))
+                self.assertEqual(build.total, Decimal('972.96'))
+        result = check_suggestion(suggestion(limit=972.95))
+        self.assertIsNone(result.build)
+        self.assertIn('over the limit of $972.95', result.reasons[0])
+
+    def test_r20_build_that_does_not_pass(self):
+        self.clear_value('CASE-0503', 'max_gpu_length_mm')
+        self.sell_out('CPU-0103')
+        cpu, board, *others = GOOD_BUILD
+        missing = suggestion()
+        del missing['case']
+        for name, values, reason in (
+                ('does not fit', suggestion(BAD_BUILD), R01_TEXT),
+                ('missing data', suggestion(
+                    (*GOOD_BUILD[:4], 'CASE-0503', 'PSU-0601')), R05_TEXT),
+                ('sold out', suggestion(('CPU-0103', 'MB-0202', *others)),
+                 'AMD Ryzen 5 7600 is sold out.'),
+                ('unknown part', suggestion(('CPU-9999', board, *others)),
+                 'We do not sell a processor with the part number CPU-9999.'),
+                ('wrong place', suggestion((board, cpu, *others)),
+                 'We do not sell a processor with the part number MB-0201.'),
+                ('no part', missing,
+                 'We do not sell a case with the part number None.'),
+                ('not a word', suggestion((['CPU-0101'], board, *others)),
+                 "We do not sell a processor with the part number ['CPU-0101']."),
+                ('no reason', suggestion(reason=' '), 'The reason is missing.'),
+                ('unreadable limit', suggestion(limit='a lot'),
+                 'The limit must be an amount over 0, or null.'),
+                ('no number', suggestion(limit=float('nan')),
+                 'The limit must be an amount over 0, or null.')):
+            with self.subTest(name):
+                result = check_suggestion(values)
+                self.assertIsNone(result.build)
+                self.assertEqual(result.text, '')
+                self.assertIn(reason, result.reasons)
+
+    def cheapest_costs(self, price):
+        result = check_suggestion(suggestion(limit=1))
+        self.assertIsNone(result.build)
+        self.assertEqual(result.text, R21_TEXT.replace('$852.96', price))
+
+    def test_r21_cheapest_pc_costs_852_96(self):
+        self.cheapest_costs('$852.96')
+        self.assertEqual(
+            check_suggestion(suggestion(CHEAPEST_BUILD, limit=852.96)).build.total,
+            Decimal('852.96'))
+        self.assertEqual(
+            check_suggestion(suggestion(CHEAPEST_BUILD, limit=852.95)).text, R21_TEXT)
+
+    def test_r21_cheapest_pc_leaves_out_what_is_sold_out_or_does_not_fit(self):
+        # Without the DDR4 board, the cheapest memory fits no board: the good build.
+        self.sell_out('MB-0203')
+        self.cheapest_costs('$972.96')
+        # Its limit is not known (R-05), so the next case: $20.00 more.
+        self.clear_value('CASE-0502', 'max_gpu_length_mm')
+        self.cheapest_costs('$992.96')
 
 
 @override_settings(DEMOPARTS_ANTHROPIC_API_KEY='a-false-key')
