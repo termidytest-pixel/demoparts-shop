@@ -1,5 +1,5 @@
 from demoparts.tests.base import (
-    CABLE, GOOD_BUILD, Product, R01_START, R01_TEXT, R02_START, R02_TEXT, R03_START, R03_TEXT,
+    CABLE, GOOD_BUILD, R01_START, R01_TEXT, R02_START, R02_TEXT, R03_START, R03_TEXT,
     R04_START, R04_TEXT, R05_START, R05_TEXT, R12_START, ShopTestCase, r12_text)
 
 
@@ -38,11 +38,6 @@ class CartFitTests(ShopTestCase):
         self.assertContains(
             self.cart(), R03_TEXT.replace('348 mm', '339 mm'), count=1)
 
-    def set_length(self, sku, length):
-        product = Product.objects.get(upc=sku)
-        product.attr.length_mm = length
-        product.save()
-
     def test_r04_cart_shows_power_supply_is_too_weak(self):
         self.add('CPU-0102', 'GPU-0401', 'PSU-0601')
         self.assertContains(self.cart(), R04_TEXT, count=1)
@@ -60,11 +55,6 @@ class CartFitTests(ShopTestCase):
             'Gaming GeForce RTX 5080 16GB GDDR7 OC Edition (331 W) need 501 W '
             'together, 652 W with the 30% reserve. Corsair CX Series CX650 gives '
             '650 W.', count=1)
-
-    def set_power(self, sku, watts):
-        product = Product.objects.get(upc=sku)
-        product.attr.power_w = watts
-        product.save()
 
     def test_r05_cart_shows_what_we_cannot_check(self):
         self.clear_value('CASE-0503', 'max_gpu_length_mm')

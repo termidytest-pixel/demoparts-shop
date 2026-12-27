@@ -141,6 +141,16 @@ class ShopTestCase(TestCase):
         self.assertFalse(
             product.attribute_values.filter(attribute__code=code).exists())
 
+    def set_length(self, sku, length):
+        product = Product.objects.get(upc=sku)
+        product.attr.length_mm = length
+        product.save()
+
+    def set_power(self, sku, watts):
+        product = Product.objects.get(upc=sku)
+        product.attr.power_w = watts
+        product.save()
+
     def add(self, *skus):
         """Add parts to the cart the way the product page does."""
         for sku in skus:

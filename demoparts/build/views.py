@@ -1,4 +1,4 @@
-"""The build page (R-06, R-08): one PC, put together from six kinds of parts.
+"""The build page (R-06, R-08, R-09): one PC, put together from six kinds of parts.
 
 The build lives only in the address: one parameter for each place, with the
 part number as its value. Every choice is a link to a new address.
@@ -7,6 +7,7 @@ from decimal import Decimal
 
 from django.views.generic import TemplateView
 
+from demoparts.apps.basket.fit import check_products
 from demoparts.build.parts import PLACES, build_address, get_open_kind, get_parts
 
 
@@ -39,6 +40,7 @@ class BuildView(TemplateView):
         return super().get_context_data(
             places=places.values(),
             has_parts=bool(chosen),
+            fit_problems=check_products(part.product for part in chosen.values()),
             # The names that the drawing uses; a template cannot read 'power-supply'.
             drawing={kind.replace('-', '_'): place for kind, place in places.items()},
             open_place=places[open_kind],

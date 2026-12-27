@@ -16,6 +16,9 @@
         <section>
             {% include "oscar/partials/alert_messages.html" %}
             <h1>Build your PC</h1>
+            {% for problem in fit_problems %}
+                <p class="problem{% if not problem.stops_order %} unknown{% endif %}">{{ problem.text }}</p>
+            {% endfor %}
             <div class="mat">{% include "oscar/build/partials/drawing.html" %}</div>
             <h2 class="chosen">Your build</h2>
             <ul class="places">
