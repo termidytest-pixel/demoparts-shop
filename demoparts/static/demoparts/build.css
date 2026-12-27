@@ -76,6 +76,12 @@
 .build-page .put button { background:var(--sun); color:var(--ink); border:0; border-radius:10px; padding:13px 22px; font:inherit; font-weight:700; }
 .build-page .put button:disabled { opacity:.45; cursor:not-allowed; }
 
+/* R-30, saved builds (partials/saved_builds.html). Its phone styles go here too, in a @media block of their own. */
+
+/* R-31, the discount (partials/discount.html). Its phone styles go here too, in a @media block of their own. */
+
+/* R-32, the last piece (partials/last_item.html). Its phone styles go here too, in a @media block of their own. */
+
 @media (max-width:1100px) {
   .build-main { grid-template-columns:minmax(0,1fr); gap:24px; }
   .build-page #parts { display:block; }
