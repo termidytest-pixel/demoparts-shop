@@ -4,6 +4,8 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 
+from demoparts.build.views import BuildView
+
 # Without these, Django shows its own bare error pages.
 handler403 = 'oscar.views.handler403'
 handler404 = 'oscar.views.handler404'
@@ -14,6 +16,8 @@ urlpatterns = [
 
     # Oscar does not officially support the Django admin; useful for debugging.
     path('admin/', admin.site.urls),
+
+    path('build-your-pc/', BuildView.as_view(), name='build'),
 
     path('', include(apps.get_app_config('oscar').urls[0])),
 ]
