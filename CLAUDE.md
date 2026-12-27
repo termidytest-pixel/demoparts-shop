@@ -18,19 +18,20 @@ python manage.py import_parts                              # loads data/parts.cs
 python manage.py runserver
 python manage.py check
 
-# Tests (none exist yet; Django's test runner is the only one installed)
+# Tests (Django's test runner is the only one installed)
 python manage.py test
-python manage.py test demoparts.tests.SomeTestCase.test_method
+python manage.py test demoparts.tests.test_cart.CartFitTests.test_r09_old_notice_is_gone
 ```
 
 No linter is configured.
 
 ## Architecture
 
-Almost all behaviour comes from Oscar; `demoparts/` is a thin layer of settings, template overrides, one import command, a search backend and one forked Oscar app (`basket`). The project defines no models of its own. When behaviour isn't in this repo, look in `.venv/lib/python3.12/site-packages/oscar/`.
+Almost all behaviour comes from Oscar; `demoparts/` is a thin layer of settings, template overrides, one import command, a search backend, the fit module (`compat`) and two forked Oscar apps (`basket`, `checkout`). The project defines no models of its own. When behaviour isn't in this repo, look in `.venv/lib/python3.12/site-packages/oscar/`.
 
 - **Rule**: never edit the Oscar package in `.venv`. Our code goes into `demoparts/`.
-- **Forked apps**: `demoparts/apps/basket/` was made with `python manage.py oscar_fork_app basket demoparts/apps` and replaces Oscar's basket app in `INSTALLED_APPS`. Its classes override Oscar's classes of the same name; everything else is still Oscar's. Its migrations are copies of Oscar's, so after an Oscar upgrade copy any new basket migrations into it.
+- **Forked apps**: `demoparts/apps/basket/` was made with `python manage.py oscar_fork_app basket demoparts/apps` and replaces Oscar's basket app in `INSTALLED_APPS`. Its classes override Oscar's classes of the same name; everything else is still Oscar's. Its migrations are copies of Oscar's, so after an Oscar upgrade copy any new basket migrations into it. `demoparts/apps/checkout/` was made the same way and has no migrations.
+- **Fit checks**: the rules live only in `demoparts/compat/`, which imports nothing from the shop. The cart and the checkout both ask it through `demoparts/apps/basket/fit.py`; a new attribute to compare must be added to `FIT_ATTRIBUTES` there. The checkout stops an order in `check_basket_is_valid` (`demoparts/apps/checkout/session.py`), not in `get_pre_conditions`, which "Place order" goes past. Run the tests after every Oscar upgrade: if Oscar renames that method, the check stops silently. See `docs/decisions/0001-where-the-fit-check-runs.md`.
 - **Settings**: `settings.py` star-imports `oscar.defaults` at the top, and the `OSCAR_*` values at the bottom override it. Many effective settings (e.g. `HAYSTACK_SIGNAL_PROCESSOR`) are therefore only visible in Oscar's `defaults.py`.
 - **Templates**: files under `demoparts/templates/oscar/` shadow Oscar's templates of the same path, because `demoparts` comes before the Oscar apps in `INSTALLED_APPS`. They extend the template they shadow (`{% extends "oscar/base.html" %}` inside `oscar/base.html`) and override single blocks rather than copying the whole file. Templates for forked apps go here too: the forked app comes after `oscar.config.Shop` in `INSTALLED_APPS`, so Oscar's version would win over a template inside it.
 - **Models**: get Oscar models through `oscar.core.loading.get_model`, not direct imports, as `import_parts` does.
@@ -52,4 +53,4 @@ Catalogue and category pages are served from the Whoosh index, not directly from
 - `import_parts` saves each product before its category and stock record, so the automatic reindexing sees incomplete data. The command therefore runs `update_index` once the import transaction has committed; keep that step last.
 - `search_backend.py` replaces Haystack's Whoosh paging, which repeats and drops products when the last page is short. Keep `PagedWhooshEngine` as the engine.
 - Search facets are deliberately disabled (`OSCAR_SEARCH_FACETS`) because Whoosh splits their values into word stems.
-- Tests get a separate database but use the same `whoosh_index/` as development. Tests that save products need to override `HAYSTACK_CONNECTIONS` with a temporary path.
+- Tests get a separate database but use the same `whoosh_index/` as development. Tests that save products must extend `ShopTestCase` (`demoparts/tests/base.py`), which moves the index to a temporary folder. Overriding `HAYSTACK_CONNECTIONS` alone does not work: Haystack reads it once, at start.
