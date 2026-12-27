@@ -396,3 +396,46 @@ class CashPaymentTests(ShopTestCase):
         self.add(*GOOD_BUILD)
         self.open_checkout(guest=False)
         self.assert_ordered_with_cash()
+
+
+class LastPageTests(ShopTestCase):
+    def assert_last_page(self, response):
+        """The page has the order number, no email and the rest of Oscar's page."""
+        self.assertRedirects(response, reverse('checkout:thank-you'))
+        order = Order.objects.get()
+        self.assertContains(
+            response, f'Order number: <strong>{order.number}</strong>', count=1)
+        self.assertNotContains(response, 'confirmation email')
+        self.assertNotContains(response, 'has been sent')
+        for text in ('1 Test Street', R13_TEXT, 'Items purchased', 'Totals',
+                     'Print this page', 'Continue shopping'):
+            self.assertContains(response, text, count=1)
+        for sku in GOOD_BUILD:
+            self.assertContains(response, f'<p>{sku}</p>', count=1)
+
+    def test_r14_last_page_says_no_emails_as_guest(self):
+        self.add(*GOOD_BUILD)
+        self.open_checkout(guest=True)
+        response = self.place_order()
+        self.assertContains(
+            response, 'Your order has been placed. We do not send emails, '
+            'so please write down your order number.', count=1)
+        self.assertContains(response, 'View order status', count=1)
+        self.assert_last_page(response)
+
+    def test_r14_last_page_says_no_emails_signed_in(self):
+        self.sign_in()
+        self.add(*GOOD_BUILD)
+        self.open_checkout(guest=False)
+        response = self.place_order()
+        order = Order.objects.get()
+        link = f'/accounts/orders/{order.number}/'
+        self.assertContains(
+            response, 'Your order has been placed. We do not send emails. '
+            f'You can find this order in <a href="{link}">your account</a>.', count=1)
+        self.assertNotContains(response, 'write down your order number')
+        self.assertNotContains(response, 'View order status')
+        self.assert_last_page(response)
+        order_page = self.client.get(link)
+        self.assertEqual(order_page.status_code, 200)
+        self.assertEqual(order_page.context['order'], order)
