@@ -1,7 +1,7 @@
 from django.urls import reverse
 
 from demoparts.tests.base import (
-    GOOD_BUILD, Order, R01_START, R01_TEXT, R02_TEXT, R11_TEXT, ShopTestCase)
+    GOOD_BUILD, Order, R01_START, R01_TEXT, R02_TEXT, R03_TEXT, R11_TEXT, ShopTestCase)
 
 
 class CheckoutFitTests(ShopTestCase):
@@ -17,12 +17,12 @@ class CheckoutFitTests(ShopTestCase):
         self.assertCountEqual(
             order.lines.values_list('partner_sku', flat=True), GOOD_BUILD)
 
-    def test_r01_r02_good_build_can_be_ordered_as_guest(self):
+    def test_r01_r02_r03_good_build_can_be_ordered_as_guest(self):
         self.add(*GOOD_BUILD)
         self.open_checkout(guest=True)
         self.assert_good_build_ordered(self.place_order())
 
-    def test_r01_r02_good_build_can_be_ordered_signed_in(self):
+    def test_r01_r02_r03_good_build_can_be_ordered_signed_in(self):
         self.sign_in()
         self.add(*GOOD_BUILD)
         self.open_checkout(guest=False)
@@ -77,3 +77,24 @@ class CheckoutFitTests(ShopTestCase):
         self.open_checkout(guest=False)
         self.add('RAM-0302')
         self.assert_back_in_cart(self.place_order(), R02_TEXT)
+
+    def test_r03_proceed_to_checkout_goes_back_to_cart(self):
+        self.add('GPU-0401', 'CASE-0501')
+        self.assert_back_in_cart(
+            self.client.get(reverse('checkout:index'), follow=True), R03_TEXT)
+
+    # GPU-0401 fits the case of the good build, so the second tab also adds a
+    # smaller case. The ticket for R-12 adds the texts for 2 graphics cards and
+    # 2 cases to these two.
+    def test_r03_place_order_after_second_tab_as_guest(self):
+        self.add(*GOOD_BUILD)
+        self.open_checkout(guest=True)
+        self.add('GPU-0401', 'CASE-0501')
+        self.assert_back_in_cart(self.place_order(), R03_TEXT)
+
+    def test_r03_place_order_after_second_tab_signed_in(self):
+        self.sign_in()
+        self.add(*GOOD_BUILD)
+        self.open_checkout(guest=False)
+        self.add('GPU-0401', 'CASE-0501')
+        self.assert_back_in_cart(self.place_order(), R03_TEXT)

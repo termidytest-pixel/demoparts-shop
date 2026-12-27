@@ -1,15 +1,17 @@
 from demoparts.tests.base import (
-    GOOD_BUILD, R01_START, R01_TEXT, R02_START, R02_TEXT, ShopTestCase)
+    GOOD_BUILD, Product, R01_START, R01_TEXT, R02_START, R02_TEXT, R03_START, R03_TEXT,
+    ShopTestCase)
 
 
 class CartFitTests(ShopTestCase):
-    def test_r01_r02_good_build_has_no_warning_in_cart(self):
+    def test_r01_r02_r03_good_build_has_no_warning_in_cart(self):
         self.add(*GOOD_BUILD)
         self.assertCountEqual(self.cart_skus(), GOOD_BUILD)
         response = self.cart()
         self.assertEqual(response.context['fit_problems'], [])
         self.assertNotContains(response, R01_START)
         self.assertNotContains(response, R02_START)
+        self.assertNotContains(response, R03_START)
 
     def test_r01_cart_shows_processor_does_not_fit(self):
         self.add('CPU-0101', 'MB-0202')
@@ -18,6 +20,25 @@ class CartFitTests(ShopTestCase):
     def test_r02_cart_shows_memory_does_not_fit(self):
         self.add('RAM-0302', 'MB-0201')
         self.assertContains(self.cart(), R02_TEXT, count=1)
+
+    def test_r03_cart_shows_graphics_card_does_not_fit(self):
+        self.add('GPU-0401', 'CASE-0501')
+        self.assertContains(self.cart(), R03_TEXT, count=1)
+
+    def test_r03_limit_in_cart(self):
+        self.add('GPU-0401', 'CASE-0501')
+        self.set_length('GPU-0401', 338)
+        response = self.cart()
+        self.assertEqual(response.context['fit_problems'], [])
+        self.assertNotContains(response, R03_START)
+        self.set_length('GPU-0401', 339)
+        self.assertContains(
+            self.cart(), R03_TEXT.replace('348 mm', '339 mm'), count=1)
+
+    def set_length(self, sku, length):
+        product = Product.objects.get(upc=sku)
+        product.attr.length_mm = length
+        product.save()
 
     def test_r09_processor_and_memory_texts_show_together(self):
         self.add('CPU-0103', 'MB-0203', 'RAM-0301')
