@@ -2,6 +2,7 @@
 import tempfile
 from contextlib import contextmanager
 from decimal import Decimal
+from io import StringIO
 from pathlib import Path
 from unittest import mock
 
@@ -12,6 +13,7 @@ from django.urls import reverse
 from haystack import connections
 from oscar.core.loading import get_model
 
+Category = get_model('catalogue', 'Category')
 Country = get_model('address', 'Country')
 Order = get_model('order', 'Order')
 Partner = get_model('partner', 'Partner')
@@ -87,7 +89,10 @@ class ShopTestCase(TestCase):
 
     @staticmethod
     def import_parts():
-        call_command('import_parts', verbosity=0, stdout=mock.Mock())
+        """Import the real parts and return what the command prints."""
+        output = StringIO()
+        call_command('import_parts', verbosity=0, stdout=output)
+        return output.getvalue()
 
     def create_cable(self):
         """Sell a product that is not one of the six kinds."""
@@ -99,24 +104,47 @@ class ShopTestCase(TestCase):
             partner_sku=CABLE, price_currency='USD', price=Decimal('5.00'),
             num_in_stock=50)
 
-    def rename_kind(self, old, new):
-        """Change the name of a kind on the staff pages, in a browser of its own."""
-        staff = get_user_model().objects.create_user(
-            'staff', 'staff@example.com', 'a-long-password',
-            is_staff=True, is_superuser=True)
+    @staticmethod
+    def staff_browser():
+        """A browser of its own, signed in as staff."""
+        staff, _ = get_user_model().objects.get_or_create(
+            username='staff', defaults={
+                'email': 'staff@example.com', 'is_staff': True, 'is_superuser': True})
         browser = Client()
         browser.force_login(
             staff, backend='oscar.apps.customer.auth_backends.EmailBackend')
+        return browser
+
+    @staticmethod
+    def form_data(*forms):
+        """What a browser sends for these forms when nothing is changed."""
+        return {
+            field.html_name: field.value() for form in forms for field in form
+            # A browser leaves these out.
+            if field.value() not in (None, False)
+            and not field.field.widget.needs_multipart_form}
+
+    def rename_category(self, old, new, **changes):
+        """Change the name of a menu category on the staff pages."""
+        browser = self.staff_browser()
+        category = Category.objects.get(name=old)
+        url = reverse(
+            'dashboard:catalogue-category-update', kwargs={'pk': category.pk})
+        data = self.form_data(browser.get(url).context['form'])
+        self.assertEqual(
+            browser.post(url, {**data, 'name': new, **changes}).status_code, 302)
+        category.refresh_from_db()
+        self.assertEqual(category.name, new)
+
+    def rename_kind(self, old, new):
+        """Change the name of a kind on the staff pages."""
+        browser = self.staff_browser()
         kind = ProductClass.objects.get(name=old)
         url = reverse('dashboard:catalogue-class-update', kwargs={'pk': kind.pk})
         context = browser.get(url).context
         formset = context['attributes_formset']
-        data = {}
-        for form in (context['form'], formset.management_form, *formset.forms):
-            for field in form:
-                value = field.value()
-                if value not in (None, False):  # what a browser leaves out
-                    data[field.html_name] = value
+        data = self.form_data(
+            context['form'], formset.management_form, *formset.forms)
         data['name'] = new
         self.assertRedirects(
             browser.post(url, data), reverse('dashboard:catalogue-class-list'))

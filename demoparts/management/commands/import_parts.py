@@ -13,12 +13,14 @@ from django.conf import settings
 from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
-from oscar.apps.catalogue.categories import create_from_breadcrumbs
+from django.db.models import Q
 from oscar.core.loading import get_model
+from oscar.core.utils import slugify
 
 from demoparts.compat import (
     CASE, GRAPHICS_CARD, MEMORY, MOTHERBOARD, POWER_SUPPLY, PROCESSOR)
 
+Category = get_model('catalogue', 'Category')
 Partner = get_model('partner', 'Partner')
 StockRecord = get_model('partner', 'StockRecord')
 Product = get_model('catalogue', 'Product')
@@ -34,8 +36,10 @@ MEMORY_TYPE = ('memory_type', 'Memory type', 'text')
 FORM_FACTOR = ('form_factor', 'Form factor', 'text')
 LENGTH = ('length_mm', 'Length (mm)', 'integer')
 
-# CSV category -> (slug of the product type, its first name, shop category,
-# attributes). The fit module knows a type by its slug; staff can change the name.
+# CSV category -> (slug of the product type, its first name, first name of the
+# shop category, attributes). The fit module knows a type by its slug, and the
+# import knows a shop category by its code, which is the same word. Staff can
+# change both names.
 # An attribute is (CSV column and attribute code, label, type).
 CATEGORIES = {
     'processor': (PROCESSOR, 'Processor', 'Processors', [
@@ -65,6 +69,28 @@ def full_name(maker, name):
     return f'{maker} {name}'
 
 
+def categories_without_code(name):
+    """Categories that look like the one with this first name, the oldest first.
+
+    After a rename the slug usually still comes from the first name.
+    """
+    return Category.objects.filter(
+        Q(slug=slugify(name)) | Q(name=name), code=None).order_by('pk')
+
+
+def get_category(code, name):
+    """Find a shop category by its code, whatever name staff gave it."""
+    category = Category.objects.filter(code=code).first()
+    if category is None:
+        # A shop from before the codes: the oldest one is the original.
+        category = categories_without_code(name).first()
+        if category is None:
+            return Category.add_root(name=name, code=code)
+        category.code = code
+        category.save()
+    return category
+
+
 class Command(BaseCommand):
     help = 'Load the parts in data/parts.csv into the catalogue.'
 
@@ -87,9 +113,25 @@ class Command(BaseCommand):
         # Saving a product indexes it before its category and price are saved,
         # so index the products again now that everything is in place.
         call_command('update_index', verbosity=0)
+        self.report_second_categories()
         self.stdout.write(self.style.SUCCESS(
             f'{len(rows)} parts read: {created_count} created, '
             f'{len(rows) - created_count} updated.'))
+
+    def report_second_categories(self):
+        """Name the copies that older imports made after a rename.
+
+        Staff may use such a category by now, so the import does not delete it.
+        """
+        for code, _, name, _ in CATEGORIES.values():
+            category = Category.objects.filter(code=code).first()
+            if category is None:
+                continue  # no part of this category was imported yet
+            for second in categories_without_code(name):
+                self.stdout.write(self.style.WARNING(
+                    f'Category "{second.name}" looks like a copy of '
+                    f'"{category.name}". If you do not need it, delete it on '
+                    'the staff pages.'))
 
     def load(self, row, partner):
         sku = row['sku']
@@ -129,7 +171,7 @@ class Command(BaseCommand):
         product.save()
 
         ProductCategory.objects.get_or_create(
-            product=product, category=create_from_breadcrumbs(category_name))
+            product=product, category=get_category(type_slug, category_name))
 
         stock, new_stock = StockRecord.objects.get_or_create(
             partner=partner, partner_sku=sku,
