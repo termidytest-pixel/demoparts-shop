@@ -2,8 +2,10 @@ from django.apps import apps
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
+from django.db import transaction
 from django.urls import include, path
 
+from demoparts.assistant.views import AssistantView, StartAgainView
 from demoparts.build.views import BuildView
 
 # Without these, Django shows its own bare error pages.
@@ -18,6 +20,15 @@ urlpatterns = [
     path('admin/', admin.site.urls),
 
     path('build-your-pc/', BuildView.as_view(), name='build'),
+
+    # Not one transaction, unlike our other pages: SQLite would stay locked for
+    # the other customers while the model thinks.
+    path(
+        'help-me-choose/', transaction.non_atomic_requests(AssistantView.as_view()),
+        name='assistant'),
+    path(
+        'help-me-choose/start-again/', StartAgainView.as_view(),
+        name='assistant-start-again'),
 
     path('', include(apps.get_app_config('oscar').urls[0])),
 ]

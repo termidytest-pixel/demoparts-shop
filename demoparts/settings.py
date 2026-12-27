@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+import os
 from pathlib import Path
 
 from oscar.defaults import *  # noqa: F401,F403
@@ -198,6 +199,25 @@ HAYSTACK_CONNECTIONS = {
         'INCLUDE_SPELLING': True,
     },
 }
+
+# The conversations of "Help me choose" wait here between two messages, never in
+# the database (R-25). They have a cache of their own, so that nothing else
+# pushes them out. Several server processes would need one shared cache.
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+    },
+    'assistant': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'assistant',
+        'TIMEOUT': 60 * 60,
+        'OPTIONS': {'MAX_ENTRIES': 5000},
+    },
+}
+
+# The key of the Claude API. The name is our own, so that a developer's usual
+# ANTHROPIC_API_KEY is never spent by accident. Without it, nothing is sent.
+DEMOPARTS_ANTHROPIC_API_KEY = os.environ.get('DEMOPARTS_ANTHROPIC_API_KEY', '')
 
 # Development: print emails (order confirmations) in the runserver terminal.
 EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'

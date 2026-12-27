@@ -34,6 +34,9 @@ class DemoNoticeTests(ShopTestCase):
     def test_r14_build_page(self):
         self.assert_notice_at('build')
 
+    def test_r14_help_me_choose(self):
+        self.assert_notice_at('assistant')
+
     def test_r14_cart(self):
         self.assert_notice(self.cart())
         self.add('CPU-0101')
