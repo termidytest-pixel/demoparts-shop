@@ -81,6 +81,12 @@
 /* R-31, the discount (partials/discount.html). Its phone styles go here too, in a @media block of their own. */
 
 /* R-32, the last piece (partials/last_item.html). Its phone styles go here too, in a @media block of their own. */
+.build-page .last { font-size:14px; font-weight:700; }
+.build-page .part .last, .build-page .part .price { text-align:right; }  /* the text is wider than the price above it */
+.build-page .place .last { grid-column:2/-1; }
+@media (max-width:700px) {
+  .build-page .place .last { grid-column:1/-1; }
+}
 
 @media (max-width:1100px) {
   .build-main { grid-template-columns:minmax(0,1fr); gap:24px; }
