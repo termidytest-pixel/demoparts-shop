@@ -5,23 +5,24 @@
 **Who buys:** the first-time builder. They buy a PC for themselves and are not sure which parts fit together.
 
 ## Goal
-We check both numbers before we open, on a list of builds whose right answers the product owner has agreed. The agreed builds are the examples of R-01 to R-04 in `docs/fsd.md`:
+We check both numbers before we open, on a list of builds whose right answers the product owner has agreed. The agreed builds are the examples of R-01 to R-04 and R-27 in `docs/fsd.md`:
 
 - **0** orders go through with parts that do not fit.
 - **0** good builds are stopped. A false warning costs us a customer too.
 
-"Fit" means the four checks in B-3.
+"Fit" means the five checks in B-3.
 
 ## Wishes
 
 **Build page**
 - **B-1** One page has six places: processor, motherboard, memory, graphics card, case, power supply. The customer fills them in any order, sees the total price, and puts the whole build in the cart with one click.
 - **B-2** Parts that do not fit the build stay visible, with the reason next to them.
-- **B-3** We check four things:
+- **B-3** We check five things:
   1. the processor fits the motherboard;
   2. the memory fits the motherboard;
   3. the graphics card fits the case;
-  4. the power supply gives at least 30% more than the processor and the graphics card need together.
+  4. the power supply gives at least 30% more than the processor and the graphics card need together;
+  5. the motherboard fits the case.
 - **B-4** The build page says what is still missing, and says openly that we do not sell drives and coolers. An incomplete PC can be ordered.
 - **B-5** The build page has our own, modern look.
 - **B-13** A sold-out part stays in the list, says so, and cannot be chosen.
@@ -38,7 +39,6 @@ We check both numbers before we open, on a list of builds whose right answers th
 - **B-12** Every page says that this is a demo shop and nothing is sold.
 
 ## Not in version 1.0
-- **The motherboard and the case:** we do not check that the motherboard fits the case. We know that 9 of the 30 pairs in our catalogue do not fit, and that such an order goes through.
 - Any other fit check, such as the power supply size against the case
 - Several PCs in one order, or a "not for this PC" mark
 - Help for people who upgrade a PC they already have
