@@ -53,9 +53,11 @@ class BuildView(TemplateView):
         chosen = {
             kind: parts[kind][self.request.GET[kind]]
             for kind in PLACES if self.request.GET.get(kind) in parts[kind]}
+        # A part in the wrong place is one that we sell, so it is not named as unknown.
+        sold = {sku for parts_of_kind in parts.values() for sku in parts_of_kind}
         unknown = [
             self.request.GET[kind] for kind in PLACES
-            if self.request.GET.get(kind) and self.request.GET[kind] not in parts[kind]]
+            if self.request.GET.get(kind) and self.request.GET[kind] not in sold]
         open_kind = get_open_kind(self.request.GET)
 
         def address(kind, build):
