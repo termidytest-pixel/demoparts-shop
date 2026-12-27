@@ -22,6 +22,9 @@ python manage.py check
 python manage.py test
 python manage.py test demoparts.tests.test_cart.CartFitTests.test_r09_old_notice_is_gone
 
+# Ticket and rule in every commit since main; --title "..." checks a pull request title too
+python tools/check_rule_numbers.py
+
 # A new worktree (claude --worktree <name>) has no .venv: make it there, then start Claude again
 python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt -r tools/requirements.txt
 ```
@@ -38,6 +41,14 @@ No linter is configured.
 - **Without asking**: run the tests and `manage.py check`, and read git (`status`, `log`, `diff`, `show`).
 - **After a question**: `git push`, installing packages, and `migrate` or `makemigrations`.
 - **Never**: read or change `.env` or another file with keys, also not through a script, or force a push. `.claude/settings.json` enforces these lists and its sandbox stops the scripts; if it blocks something, tell the user instead of looking for a way around.
+
+## Pull requests
+
+Two jobs in `.github/workflows/` start on every pull request to `main`. The repository is public, so their logs are too.
+
+- **Checks**: `tools/check_rule_numbers.py` and all tests. A rule counts only if it has its own heading in `docs/fsd.md` (`**R-01 (`); keep that form.
+- **Review**: Claude reads the change by `REVIEW.md` from `main`, if it is there, and comments. It has no Bash and cannot write to the code. Pull requests from forks get no review, because GitHub gives them no secrets.
+- `.claude/settings.json` also reaches the Review job, which runs on a computer without our sandbox. The job turns the sandbox off with `--settings` in `claude_args`; after a change to `settings.json`, check that Review still starts.
 
 ## Architecture
 
