@@ -24,9 +24,22 @@
 .build-page .board .shape { fill:#b9d3bd; }
 .build-page .board.empty .shape { fill:#1d6453; }
 .build-page .open .shape { stroke:var(--sun); stroke-width:5; }
+.build-page .wrong .shape { stroke:#ff6a4d; stroke-width:5; }  /* after .open: red wins */
 .build-page .detail { fill:none; stroke:var(--ink); stroke-width:2; opacity:.45; }
 .build-page .box .detail { stroke:var(--chalk); }
 .build-page .empty .detail { display:none; }
+.build-page .gap { fill:#7fa78a; stroke:#ff6a4d; stroke-width:3; stroke-dasharray:6 5; }
+.build-page .limit { fill:none; stroke:#ff6a4d; stroke-width:4; }
+
+/* The fit texts in the drawing, at the parts they are about. A click goes through them to the part. */
+.build-page .plan { position:relative; }
+.build-page .notes { position:absolute; pointer-events:none; }
+.build-page .notes.at-processor { left:11.5%; top:32.3%; width:51%; }
+.build-page .notes.at-memory { left:67%; top:8%; width:28.5%; }
+.build-page .notes.at-the-bottom { left:46.5%; top:57%; bottom:4%; width:49%; }
+.build-page .at-graphics-card { min-height:45%; flex-shrink:0; }  /* the power supply text starts under it, lower if this one is long */
+.build-page .note { background:var(--badbg); color:var(--bad); border:2px solid #ff6a4d; border-radius:8px; padding:6px 10px; margin-bottom:4px; font-size:14px; line-height:1.3; font-weight:600; }
+.build-page .note.unknown { background:#fff1b8; color:var(--ink); border-color:var(--sun); }  /* R-05, not red */
 
 .build-page .places { margin-top:12px; background:#fff; border-radius:14px; padding:6px; }
 .build-page .places li { display:flex; align-items:center; border-radius:9px; }
@@ -35,6 +48,7 @@
 .build-page .place { flex:1; min-width:0; border-radius:9px; padding:7px 10px; display:grid; grid-template-columns:112px 1fr auto; gap:0 12px; font-size:15px; }
 .build-page .place b { font-weight:600; }
 .build-page .place .none { color:var(--soft); }
+.build-page .place .bad { color:var(--bad); }
 .build-page .remove { border-radius:9px; padding:10px; font-size:14px; text-decoration:underline; }
 .build-page .no { color:var(--soft); font-size:13px; font-weight:400; white-space:nowrap; }
 .build-page .price { font-variant-numeric:tabular-nums; white-space:nowrap; }
@@ -66,7 +80,12 @@
   .build-main { grid-template-columns:minmax(0,1fr); gap:24px; }
   .build-page #parts { display:block; }
 }
+@media (min-width:701px) {
+  .build-page .problem:not(.everywhere) { display:none; }
+  .build-page .notes.at-the-bottom { display:flex; flex-direction:column; }  /* only here: it would undo the display:none below */
+}
 @media (max-width:700px) {
+  .build-page .notes { display:none; }
   .build-main { padding:12px 12px 20px; }
   .build-page h1 { font-size:26px; }
   .build-page .mat { padding:8px; }

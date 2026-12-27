@@ -1,0 +1,2 @@
+{# The fit texts at one spot of the drawing. #}
+{% for problem in problems %}<p class="note{% if not problem.stops_order %} unknown{% endif %}">{{ problem.text }}</p>{% endfor %}
