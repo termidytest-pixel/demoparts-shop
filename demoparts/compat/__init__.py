@@ -173,7 +173,7 @@ def check_power_supply_is_strong_enough(parts):
         for card in of_kind(parts, GRAPHICS_CARD):
             for supply in of_kind(parts, POWER_SUPPLY):
                 processor_w = processor.data.get('power_w')
-                card_w = card.data['power_draw_w']
+                card_w = card.data.get('power_w')
                 gives = supply.data.get('power_w')
                 if processor_w is None or card_w is None or gives is None:
                     continue
