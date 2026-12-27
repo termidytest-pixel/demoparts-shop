@@ -18,6 +18,7 @@ SPOT_OF_RULE = {
     'R-02': 'at_memory',
     'R-03': 'at_graphics_card',
     'R-04': 'at_power_supply',
+    'R-27': 'at_motherboard',
 }
 # An R-05 text stands at the part with the missing value.
 SPOT_OF_KIND = {

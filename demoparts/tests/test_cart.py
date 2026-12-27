@@ -1,11 +1,12 @@
 from demoparts.tests.base import (
     CABLE, GOOD_BUILD, R01_START, R01_TEXT, R02_START, R02_TEXT, R03_START, R03_TEXT,
     R04_START, R04_TEXT, R05_START, R05_TEXT, R12_START, R17_TEXT,
-    ShopTestCase, r12_text)
+    R27_SMALLEST_CASE_TEXT, R27_START, R27_TEXT, R27_UNKNOWN_TEXT, ShopTestCase,
+    r12_text)
 
 
 class CartFitTests(ShopTestCase):
-    def test_r01_to_r05_r12_good_build_has_no_warning_in_cart(self):
+    def test_r01_to_r05_r12_r27_good_build_has_no_warning_in_cart(self):
         self.add(*GOOD_BUILD)
         self.assertCountEqual(self.cart_skus(), GOOD_BUILD)
         response = self.cart()
@@ -16,6 +17,7 @@ class CartFitTests(ShopTestCase):
         self.assertNotContains(response, R04_START)
         self.assertNotContains(response, R05_START)
         self.assertNotContains(response, R12_START)
+        self.assertNotContains(response, R27_START)
 
     def test_r01_cart_shows_processor_does_not_fit(self):
         self.add('CPU-0101', 'MB-0202')
@@ -73,6 +75,30 @@ class CartFitTests(ShopTestCase):
         self.assertContains(response, R05_TEXT, count=1)
         self.assertContains(
             response, f'<p class="alert alert-danger">{R01_TEXT}</p>', count=1, html=True)
+
+    def test_r27_cart_shows_motherboard_does_not_fit_case(self):
+        self.add('MB-0204', 'CASE-0501')
+        self.assertContains(
+            self.cart(), f'<p class="alert alert-danger">{R27_TEXT}</p>', count=1,
+            html=True)
+        self.assertCountEqual(self.cart_skus(), ['MB-0204', 'CASE-0501'])  # R-10
+
+    def test_r27_limit_in_cart(self):
+        self.add('MB-0206', 'CASE-0505')
+        self.assertEqual(self.cart().context['fit_problems'], [])
+        self.remove('MB-0206')
+        self.add('MB-0201')
+        self.assertContains(self.cart(), R27_SMALLEST_CASE_TEXT, count=1)
+
+    def test_r27_unknown_sizes_show_in_cart(self):
+        self.clear_value('CASE-0503', 'fits_boards')
+        self.add('MB-0204', 'CASE-0503')
+        response = self.cart()
+        self.assertEqual(len(response.context['fit_problems']), 1)
+        self.assertContains(
+            response, f'<p class="alert alert-warning">{R27_UNKNOWN_TEXT}</p>', count=1,
+            html=True)
+        self.assertNotContains(response, 'alert-danger')
 
     def test_r09_processor_and_memory_texts_show_together(self):
         self.add('CPU-0103', 'MB-0203', 'RAM-0301')
@@ -204,6 +230,14 @@ class CartFitTests(ShopTestCase):
         self.assertNotContains(response, R01_START)
         self.assertNotContains(response, R12_START)
         self.assertNotContains(self.cart(), R17_TEXT)
+
+    def test_r17_text_takes_the_place_of_r27(self):
+        self.add('MB-0204', 'CASE-0501')
+        with self.broken_check():
+            response = self.cart()
+        self.assertContains(response, R17_TEXT, count=1)
+        self.assertNotContains(response, R27_START)
+        self.assertContains(self.cart(), R27_TEXT, count=1)
 
     def test_r17_parts_can_be_added_and_removed(self):
         with self.broken_check():

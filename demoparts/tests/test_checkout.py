@@ -2,7 +2,8 @@ from django.urls import reverse
 
 from demoparts.tests.base import (
     CABLE, GOOD_BUILD, Order, R01_START, R01_TEXT, R02_TEXT, R03_TEXT, R04_TEXT,
-    R05_TEXT, R11_TEXT, R13_TEXT, R17_TEXT, ShopTestCase, r12_text)
+    R05_TEXT, R11_TEXT, R13_TEXT, R17_TEXT, R27_TEXT, R27_UNKNOWN_TEXT,
+    ShopTestCase, r12_text)
 
 # Everything fits. With GPU-0401 added, only R-04 fails.
 AMD_BUILD = ('CPU-0102', 'MB-0202', 'RAM-0301', 'GPU-0402', 'CASE-0502', 'PSU-0601')
@@ -29,12 +30,12 @@ class CheckoutFitTests(ShopTestCase):
         self.assertCountEqual(
             order.lines.values_list('partner_sku', flat=True), skus)
 
-    def test_r01_r02_r03_r04_good_build_can_be_ordered_as_guest(self):
+    def test_r01_r02_r03_r04_r27_good_build_can_be_ordered_as_guest(self):
         self.add(*GOOD_BUILD)
         self.open_checkout(guest=True)
         self.assert_ordered(self.place_order(), GOOD_BUILD)
 
-    def test_r01_r02_r03_r04_good_build_can_be_ordered_signed_in(self):
+    def test_r01_r02_r03_r04_r27_good_build_can_be_ordered_signed_in(self):
         self.sign_in()
         self.add(*GOOD_BUILD)
         self.open_checkout(guest=False)
@@ -160,6 +161,45 @@ class CheckoutFitTests(ShopTestCase):
         self.add('GPU-0401')
         self.assert_back_in_cart_r12(
             self.place_order(), r12_text('2 graphics cards'), R04_TEXT)
+
+    def test_r27_proceed_to_checkout_goes_back_to_cart_as_guest(self):
+        self.assert_r27_stops_proceed_to_checkout()
+
+    def test_r27_proceed_to_checkout_goes_back_to_cart_signed_in(self):
+        self.sign_in()
+        self.assert_r27_stops_proceed_to_checkout()
+
+    def assert_r27_stops_proceed_to_checkout(self):
+        self.add('MB-0204', 'CASE-0501')
+        self.assert_back_in_cart(
+            self.client.get(reverse('checkout:index'), follow=True), R27_TEXT)
+
+    def test_r27_place_order_after_second_tab_as_guest(self):
+        self.assert_r27_stops_place_order(guest=True)
+
+    def test_r27_place_order_after_second_tab_signed_in(self):
+        self.sign_in()
+        self.assert_r27_stops_place_order(guest=False)
+
+    def assert_r27_stops_place_order(self, guest):
+        self.add('CASE-0501')
+        self.open_checkout(guest)
+        self.add('MB-0204')
+        self.assert_back_in_cart(self.place_order(), R27_TEXT)
+
+    def test_r27_unknown_sizes_order_goes_through_as_guest(self):
+        self.assert_build_with_unknown_sizes_is_ordered(guest=True)
+
+    def test_r27_unknown_sizes_order_goes_through_signed_in(self):
+        self.sign_in()
+        self.assert_build_with_unknown_sizes_is_ordered(guest=False)
+
+    def assert_build_with_unknown_sizes_is_ordered(self, guest):
+        self.clear_value('CASE-0503', 'fits_boards')
+        self.add('MB-0204', 'CASE-0503')
+        self.assertContains(self.cart(), R27_UNKNOWN_TEXT, count=1)
+        self.open_checkout(guest)
+        self.assert_ordered(self.place_order(), ['MB-0204', 'CASE-0503'])
 
     def test_r05_order_goes_through_as_guest(self):
         self.clear_value('CASE-0503', 'max_gpu_length_mm')

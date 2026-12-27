@@ -12,7 +12,8 @@ logger = logging.getLogger(__name__)
 
 # The product attributes that the fit module compares.
 FIT_ATTRIBUTES = (
-    'socket', 'memory_type', 'length_mm', 'max_gpu_length_mm', 'power_w')
+    'socket', 'memory_type', 'length_mm', 'max_gpu_length_mm', 'power_w',
+    'form_factor', 'fits_boards')
 
 # The whole answer when the check itself is broken (R-17).
 CHECK_IS_BROKEN = Problem(

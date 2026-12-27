@@ -3,7 +3,7 @@
 **Status:** decided by the architect on 2026-12-27, in review. Written for django-oscar 4.2.1.
 
 ## The question
-Where do the fit checks (R-01 to R-05, R-12) run, and how do our module and the shop talk to each other?
+Where do the fit checks (R-01 to R-05, R-12, and R-27, added in SHOP-33) run, and how do our module and the shop talk to each other?
 
 In all three options the module is `demoparts/compat`, with one function, `check_build(parts)`. It gets parts and returns problems. It knows nothing about carts, pages or orders. The shop calls the module, never the other way round. The build page and the cart only show the answer. The options differ in **who stops the order**.
 
