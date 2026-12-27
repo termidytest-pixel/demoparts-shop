@@ -79,6 +79,11 @@
 /* R-30, saved builds (partials/saved_builds.html). Its phone styles go here too, in a @media block of their own. */
 
 /* R-31, the discount (partials/discount.html). Its phone styles go here too, in a @media block of their own. */
+.build-page .full-set { max-width:200px; font-size:15px; font-weight:600; color:var(--sun); font-variant-numeric:tabular-nums; }
+@media (max-width:700px) {
+  .build-page .full-set { max-width:none; font-size:14px; }
+  .build-page .full-set + .put { margin-left:auto; }  /* the button stays on the right when it goes to a new line */
+}
 
 /* R-32, the last piece (partials/last_item.html). Its phone styles go here too, in a @media block of their own. */
 
