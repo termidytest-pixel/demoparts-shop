@@ -1,6 +1,6 @@
 # DemoParts 1.0: how the shop must behave
 
-Each rule names its wish from the business requirements (B-1 to B-12).
+Each rule names its wish from the business requirements (B-1 to B-13).
 
 - Parts are given by part number. **Text in bold quotes is exactly what the customer reads.**
 - "No warning" means that the page shows none of the texts of R-01 to R-05, R-12 and R-17. On the build page this is about the chosen parts; the lists can still show texts next to other parts (R-07).
@@ -61,7 +61,7 @@ Each rule names its wish from the business requirements (B-1 to B-12).
 - CPU-0101, MB-0202, RAM-0301 and CASE-0502, with the stock of MB-0201 set to 0 in a test copy, next to the mockup opened without `#good`: the same look. The R-01 text is in the drawing at the processor and the motherboard at 1280, and above the drawing at 390.
 - GPU-0401 + CASE-0503 without its maximum graphics card length, in a test copy: the R-05 text is in the drawing at 1280 and above the drawing at 390, and it is not red.
 
-**R-16 (B-1) A sold-out part is visible but cannot be chosen.**
+**R-16 (B-13) A sold-out part is visible but cannot be chosen.**
 *Checked:* build page.
 - Set the stock of MB-0201 to 0 in a test copy. It stays in the list with **"Sold out"** next to it, and a click on it changes nothing. With CPU-0103 chosen, it has both **"Sold out"** and the R-01 text.
 
