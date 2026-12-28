@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     # This project. It comes first, so that its templates win over those of the
     # Django admin and of Oscar.
     'demoparts',
+    'demoparts.assistant',
 
     'django.contrib.admin',
     'django.contrib.auth',
@@ -60,7 +61,7 @@ INSTALLED_APPS = [
     'oscar.apps.address.apps.AddressConfig',
     'oscar.apps.shipping.apps.ShippingConfig',
     'oscar.apps.catalogue.apps.CatalogueConfig',
-    'oscar.apps.catalogue.reviews.apps.CatalogueReviewsConfig',
+    'demoparts.reviews.apps.ReviewsConfig',
     'oscar.apps.communication.apps.CommunicationConfig',
     'oscar.apps.partner.apps.PartnerConfig',
     'demoparts.apps.basket.apps.BasketConfig',
@@ -128,6 +129,7 @@ TEMPLATES = [
                 'oscar.apps.checkout.context_processors.checkout',
                 'oscar.apps.communication.notifications.context_processors.notifications',
                 'oscar.core.context_processors.metadata',
+                'demoparts.assistant.context_processors.assistant',
             ],
         },
     },
@@ -209,6 +211,25 @@ HAYSTACK_CONNECTIONS = {
     },
 }
 
+# The conversations of "Help me choose" wait here between two messages, never in
+# the database (R-25). They have a cache of their own, so that nothing else
+# pushes them out. Several server processes would need one shared cache.
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+    },
+    'assistant': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'assistant',
+        'TIMEOUT': 60 * 60,
+        'OPTIONS': {'MAX_ENTRIES': 5000},
+    },
+}
+
+# The key of the Claude API. The name is our own, so that a developer's usual
+# ANTHROPIC_API_KEY is never spent by accident. Without it, nothing is sent.
+DEMOPARTS_ANTHROPIC_API_KEY = os.environ.get('DEMOPARTS_ANTHROPIC_API_KEY', '')
+
 # Development: print emails (order confirmations) in the runserver terminal.
 EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
@@ -218,6 +239,9 @@ EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 OSCAR_SHOP_NAME = 'DemoParts'
 OSCAR_DEFAULT_CURRENCY = 'USD'
 OSCAR_ALLOW_ANON_CHECKOUT = True
+
+# Every new review waits until our staff approve it (R-29).
+OSCAR_MODERATE_REVIEWS = True
 
 OSCAR_INITIAL_ORDER_STATUS = 'Pending'
 OSCAR_INITIAL_LINE_STATUS = 'Pending'
@@ -232,6 +256,17 @@ OSCAR_ORDER_STATUS_PIPELINE = {
 # ("graphic", "suppli"). Customers browse by category instead.
 OSCAR_SEARCH_FACETS = {'fields': {}, 'queries': {}}
 
+# The staff menu, with our page for the switch of the assistant (R-26). Oscar's
+# own access check knows only the pages of Oscar's dashboard apps.
+OSCAR_DASHBOARD_NAVIGATION = [
+    *OSCAR_DASHBOARD_NAVIGATION,  # noqa: F405
+    {
+        'label': 'Help me choose',
+        'icon': 'fas fa-comments',
+        'url_name': 'assistant-switch',
+        'access_fn': lambda user, *args: user.is_staff,
+    },
+]
 
 # The two copies on Render, see render.yaml and docs/release.md
 

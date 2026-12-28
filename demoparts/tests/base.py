@@ -1,17 +1,16 @@
 """Shared setup: the real catalogue, and a customer who uses the shop's pages."""
-import tempfile
 from contextlib import contextmanager
 from decimal import Decimal
 from io import StringIO
-from pathlib import Path
 from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import Client, TestCase
 from django.urls import reverse
-from haystack import connections
 from oscar.core.loading import get_model
+
+from demoparts.search_backend import temporary_index
 
 Category = get_model('catalogue', 'Category')
 Country = get_model('address', 'Country')
@@ -74,19 +73,7 @@ class OwnIndexMixin:
 
     @classmethod
     def setUpClass(cls):
-        # Haystack reads HAYSTACK_CONNECTIONS once, at start, so
-        # override_settings() is not enough: change the live connection.
-        folder = tempfile.TemporaryDirectory()
-        cls.addClassCleanup(folder.cleanup)
-        cls.addClassCleanup(connections.reload, 'default')
-        test_index = {
-            **connections.connections_info['default'],
-            'PATH': Path(folder.name) / 'index',
-        }
-        patcher = mock.patch.dict(connections.connections_info, default=test_index)
-        patcher.start()
-        cls.addClassCleanup(patcher.stop)
-        connections.reload('default')
+        cls.enterClassContext(temporary_index())
         super().setUpClass()
 
 

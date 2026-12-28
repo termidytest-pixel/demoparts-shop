@@ -1,4 +1,4 @@
-# DemoParts 1.0: business requirements
+# DemoParts 1.0 and 1.1: business requirements
 
 **What we want:** a shop where people put a PC together from our parts and do not buy parts that do not fit.
 
@@ -49,3 +49,28 @@ We check both numbers before we open, on a list of builds whose right answers th
 - Search by the kind of part or by its data, such as "motherboard" or "AM5": the menu has the categories
 - Parts of a cancelled order that go back to the stock
 - Real emails to customers
+
+## Version 1.1: "Help me choose"
+First-time builders still do not know where to start. A small assistant in the shop helps them choose.
+
+### Goal
+We check a list of 20 questions that the product owner has agreed: 8 builds, 3 stock, 3 fit, 3 reviews, 3 traps. The list comes with its own ticket. Every question runs once after each change, and three times before we open.
+
+- **0** builds that the fit check rejects, **0** totals over the customer's limit, **0** wrong prices, **0** promised discounts.
+- At least **18 of 20** questions answered correctly, each time they run.
+
+### Wishes
+- **B-14** The customer writes what they need in their own words and gets a full build that fits, with the reason in one sentence.
+- **B-15** The customer can ask if a part is in stock, if two parts fit and what buyers say in the reviews.
+- **B-16** The assistant says openly what we do not know, such as speed or noise.
+- **B-17** Nothing goes into the cart before the customer clicks.
+- **B-18** It never promises a discount or a price that is not in the shop.
+- **B-19** Every part it names is a link to the page of that part.
+- **B-20** The outside AI service never gets the customer's name, address, email or cart from us.
+- **B-21** It costs at most 1 dollar per day, and the product owner can switch it off without a new release.
+- **B-22** Nobody sees a review, not the customers and not the assistant, until a person of our staff has approved it. The customer who writes one reads that we check it first.
+
+### Not in version 1.1
+- Other languages than English
+- Help with orders or with upgrading an old PC
+- Saved conversations

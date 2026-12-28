@@ -1,9 +1,12 @@
 from django.apps import apps
 from django.conf import settings
 from django.contrib import admin
-from django.urls import include, path, re_path
+from django.db import transaction
+from django.urls import include, path, re_path, reverse_lazy
 from django.views.static import serve
+from oscar.views.decorators import permissions_required
 
+from demoparts.assistant.views import AssistantView, StartAgainView, SwitchView
 from demoparts.build.views import BuildView
 
 # Without these, Django shows its own bare error pages.
@@ -21,6 +24,20 @@ urlpatterns = [
 
     # Also with DEBUG off: on Render nobody else serves the product pictures.
     re_path(r'^media/(?P<path>.*)$', serve, {'document_root': settings.MEDIA_ROOT}),
+
+    # Not one transaction, unlike our other pages: SQLite would stay locked for
+    # the other customers while the model thinks.
+    path(
+        'help-me-choose/', transaction.non_atomic_requests(AssistantView.as_view()),
+        name='assistant'),
+    path(
+        'help-me-choose/start-again/', StartAgainView.as_view(),
+        name='assistant-start-again'),
+    path(
+        'dashboard/assistant/',
+        permissions_required(['is_staff'], login_url=reverse_lazy('dashboard:login'))(
+            SwitchView.as_view()),
+        name='assistant-switch'),
 
     path('', include(apps.get_app_config('oscar').urls[0])),
 ]

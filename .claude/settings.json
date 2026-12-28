@@ -76,7 +76,8 @@
     "credentials": {
       "envVars": [
         { "name": "JIRA_TOKEN", "mode": "deny" },
-        { "name": "DJANGO_SECRET_KEY", "mode": "deny" }
+        { "name": "DJANGO_SECRET_KEY", "mode": "deny" },
+        { "name": "DEMOPARTS_ANTHROPIC_API_KEY", "mode": "deny" }
       ]
     }
   }

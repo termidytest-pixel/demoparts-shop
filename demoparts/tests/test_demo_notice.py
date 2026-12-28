@@ -34,6 +34,9 @@ class DemoNoticeTests(ShopTestCase):
     def test_r14_build_page(self):
         self.assert_notice_at('build')
 
+    def test_r14_help_me_choose(self):
+        self.assert_notice_at('assistant')
+
     def test_r14_cart(self):
         self.assert_notice(self.cart())
         self.add('CPU-0101')
@@ -67,6 +70,10 @@ class DemoNoticeTests(ShopTestCase):
         self.assert_notice_at('dashboard:login')
         self.sign_in_staff()
         self.assert_notice_at('dashboard:index', 'dashboard:order-list')
+
+    def test_r14_staff_page_of_the_assistant(self):
+        self.sign_in_staff()
+        self.assert_notice_at('assistant-switch')
 
     def test_r14_django_admin(self):
         self.assert_notice_at('admin:login')

@@ -1,0 +1,72 @@
+{% extends "oscar/layout.html" %}
+{% load currency_filters static %}
+
+{% block title %}Help me choose{% endblock %}
+
+{# The colours and fonts are those of the build page (R-19). #}
+{% block extrastyles %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static "demoparts/build.css" %}">
+    <link rel="stylesheet" href="{% static "demoparts/assistant.css" %}">
+{% endblock %}
+
+{% block content_wrapper %}
+<div class="build-page">
+    <main class="assistant">
+        {% include "oscar/partials/alert_messages.html" %}
+        <h1>Help me choose</h1>
+        <p class="privacy">An outside AI service reads this conversation. Please do not write personal data.</p>
+        {% if turns %}
+            <ol class="turns">
+                {% for turn in turns %}
+                    <li{% if forloop.last %} id="latest"{% endif %}>
+                        <div class="message"><span class="sr-only">You: </span>{{ turn.message|linebreaksbr }}</div>
+                        <div class="answer"><span class="sr-only">Answer: </span>{% for piece in turn.pieces %}{% if piece.url %}<a href="{{ piece.url }}">{{ piece.text }}</a>{% else %}{{ piece.text|linebreaksbr }}{% endif %}{% endfor %}
+                            {% if turn.build %}
+                                <ul class="build">
+                                    {% for part in turn.build.parts %}
+                                        <li><span class="kind">{{ part.kind_name|capfirst }}</span> <a class="name" href="{{ part.url }}">{{ part.name }}</a> <span class="price">{{ part.price|currency }}</span></li>
+                                    {% endfor %}
+                                </ul>
+                                <p class="build-total">Total: {{ turn.build.total|currency }}</p>
+                                <p class="soft">We do not sell drives and coolers.</p>
+                                {# Neither needs the model, so both stay when the assistant is closed (R-26). #}
+                                <form class="put" method="post" action="{% url "basket:put-build" %}">
+                                    {% csrf_token %}
+                                    {% for part in turn.build.parts %}
+                                        <input type="hidden" name="{{ part.kind }}" value="{{ part.sku }}">
+                                    {% endfor %}
+                                    {% if not basket.is_empty %}<p id="replaces-{{ forloop.counter }}">Your cart is not empty. This build will replace the parts in it.</p>{% endif %}
+                                    <button type="submit"{% if not basket.is_empty %} aria-describedby="replaces-{{ forloop.counter }}"{% endif %}>Yes, put it in the cart</button>
+                                    <a href="{{ turn.build.address }}">Change this build</a>
+                                </form>
+                            {% endif %}
+                        </div>
+                    </li>
+                {% endfor %}
+            </ol>
+        {% endif %}
+        {% if not is_available %}
+            <p class="closed" role="status">The assistant is not available right now. You can choose the parts yourself: <a href="{% url "build" %}">Build your PC</a>.</p>
+        {% elif is_full %}
+            <p class="closed" role="status">This conversation is full. Please start again.</p>
+        {% else %}
+            <form class="ask" method="post" action="{% url "assistant" %}">
+                {% csrf_token %}
+                <label for="message">Tell us what the PC is for and how much you want to spend.</label>
+                {# No maxlength: a browser would cut a long text without a word. #}
+                <textarea id="message" name="message" rows="4" required{% if is_too_long %} aria-invalid="true" aria-describedby="too-long"{% endif %}>
+{{ text }}</textarea>
+                {% if is_too_long %}<p class="problem everywhere" id="too-long" role="alert">Please write at most 500 characters.</p>{% endif %}
+                <button type="submit">Send</button>
+            </form>
+        {% endif %}
+        {% if turns %}
+            <form class="again" method="post" action="{% url "assistant-start-again" %}">
+                {% csrf_token %}
+                <button type="submit">Start again</button>
+            </form>
+        {% endif %}
+    </main>
+</div>
+{% endblock %}
