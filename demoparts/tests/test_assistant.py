@@ -100,7 +100,8 @@ def add_review(sku, body, **fields):
     return ProductReview.objects.create(
         product=Product.objects.get(upc=sku), body=body, **{
             'score': 4, 'title': 'My review', 'name': 'Secret Reviewer',
-            'email': 'reviewer@example.com', **fields})
+            'email': 'reviewer@example.com', 'status': ProductReview.APPROVED,
+            **fields})
 
 
 NOT_CORRECT = Reply(Outcome.NOT_CORRECT, Decimal('0.001'))
@@ -582,6 +583,17 @@ class AssistantPageTests(ShopTestCase):
             read_reviews('GPU-0402'), read_reviews('GPU-0401'), words('One review.')]
         turn = self.write('And now?').context['turns'][-1]
         self.assertEqual(turn.answer, 'One review.')
+
+    def test_r29_assistant_does_not_get_a_waiting_review(self):
+        for status in (ProductReview.FOR_MODERATION, ProductReview.REJECTED):
+            with self.subTest(status=status):
+                add_review('CASE-0502', FREE_REVIEW, status=status)
+                self.ask_model.side_effect = [
+                    read_reviews('CASE-0502'), words('Nobody wrote about it.')]
+                turn = self.write(
+                    'What do buyers say about CASE-0502?').context['turns'][-1]
+                self.assertIn('No reviews yet.', turn.answer)
+                self.assertNotIn(FREE_REVIEW, json.dumps(self.sent()))
 
     def test_r24_review_is_sent_only_as_an_answer_of_the_shop(self):
         add_review('GPU-0402', FREE_REVIEW)
