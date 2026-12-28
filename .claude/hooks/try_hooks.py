@@ -5,6 +5,7 @@
 
 Everything happens in a temporary folder: a small git repository with a copy of Oscar.
 The edit hooks are started exactly as .claude/settings.json says.
+The checks with an invented .env print "skip" in Claude's sandbox: run them in your own terminal.
 """
 import json
 import os
@@ -23,10 +24,19 @@ OLD_TEST = "def test_price():\n    assert 1 + 1 == 2\n"
 WEAK_TEST = "def test_price():\n    assert True\n"
 NEW_TEST = "\n\ndef test_stock():\n    assert 2 + 2 == 4\n"
 INVENTED_KEY = 'API_TOKEN = "' + "a1b2" * 8 + '"\n'
+ENV_VALUE = "plum-river-stone"  # invented; it has no known shape, so only the comparison with .env finds it
+CLEAN_LINE = "PARTS = 7\n"
 
 
-def run(repo, *command, text=""):
-    env = {name: value for name, value in os.environ.items() if name != "TESTS_MAY_CHANGE"}
+class Skip(Exception):
+    """This check cannot be tried here."""
+
+
+def run(repo, *command, text="", sandbox=False):
+    """Run as a person does, or with the marker that Claude's sandbox sets."""
+    env = {name: value for name, value in os.environ.items() if name not in ("TESTS_MAY_CHANGE", "SANDBOX_RUNTIME")}
+    if sandbox:
+        env["SANDBOX_RUNTIME"] = "1"
     done = subprocess.run(command, cwd=repo, input=text, capture_output=True, text=True, env=env)
     return done.returncode, done.stdout + done.stderr
 
@@ -42,7 +52,7 @@ def make_repo(repo):
         shutil.copytree(source, repo / PACKAGES / source.name)
     (repo / ".venv/bin").mkdir()
     (repo / ".venv/bin/python").symlink_to(sys.executable)
-    (repo / ".gitignore").write_text(".venv/\n__pycache__/\n")
+    (repo / ".gitignore").write_text(".venv/\n__pycache__/\n.env\n")
     (repo / TEST_FILE).parent.mkdir(parents=True)
     (repo / TEST_FILE).write_text(OLD_TEST)
     (repo / SHOP_FILE).write_text("PARTS = 6\n")
@@ -76,10 +86,23 @@ def before_edit(repo, file, old, new):
     return hook(repo, "PreToolUse", "Edit", file_path=str(repo / file), old_string=old, new_string=new)
 
 
-def commit(repo, file, content):
+def commit(repo, file, content, sandbox=False):
     (repo / file).write_text(content)
     run(repo, "git", "add", ".")
-    return run(repo, "git", "commit", "-q", "--allow-empty", "-m", "try")
+    return run(repo, "git", "commit", "-q", "--allow-empty", "-m", "try", sandbox=sandbox)
+
+
+def commit_with_env(repo, content, closed=False, sandbox=False):
+    """Commit next to an invented .env, which opens or does not."""
+    env = repo / ".env"
+    try:
+        env.write_text(f"SHOP_TOKEN={ENV_VALUE}\n")
+        env.read_text()
+    except PermissionError:
+        raise Skip("the sandbox refuses the invented .env") from None
+    if closed:
+        env.chmod(0)
+    return commit(repo, SHOP_FILE, content, sandbox=sandbox)
 
 
 # name: (bad action, good action, a word that the answer to the bad one must have)
@@ -94,6 +117,12 @@ CHECKS = {
                   lambda repo: before_edit(repo, TEST_FILE, OLD_TEST, OLD_TEST + NEW_TEST), "test_price"),
     "key": (lambda repo: commit(repo, SHOP_FILE, INVENTED_KEY),
             lambda repo: commit(repo, SHOP_FILE, 'import os\n\nAPI_TOKEN = os.environ["API_TOKEN"]\n'), "key"),
+    "env-key": (lambda repo: commit_with_env(repo, f"# {ENV_VALUE}\n"),
+                lambda repo: commit_with_env(repo, CLEAN_LINE), "looks like a key"),
+    "env-closed": (lambda repo: commit_with_env(repo, CLEAN_LINE, closed=True),
+                   lambda repo: commit_with_env(repo, CLEAN_LINE, closed=True, sandbox=True), ".env does not open"),
+    "sandbox-key": (lambda repo: commit_with_env(repo, INVENTED_KEY, closed=True, sandbox=True),
+                    lambda repo: commit_with_env(repo, CLEAN_LINE, closed=True, sandbox=True), "looks like a key"),
     "test-commit": (lambda repo: commit(repo, TEST_FILE, WEAK_TEST),
                     lambda repo: commit(repo, TEST_FILE, OLD_TEST + NEW_TEST), "test_price"),
     "oscar-commit": (lambda repo: commit(repo, OSCAR_FILE, "# changed\n"),
@@ -105,20 +134,27 @@ def main():
     names = sys.argv[1:] or list(CHECKS)
     if unknown := set(names) - set(CHECKS):
         sys.exit(f"No check named {', '.join(unknown)}. There are: {', '.join(CHECKS)}")
-    wrong = 0
+    wrong = skipped = 0
     for name in names:
         bad, good, word = CHECKS[name]
         for kind, action in (("bad", bad), ("good", good)):
             with tempfile.TemporaryDirectory() as folder:
                 repo = Path(folder).resolve()
                 make_repo(repo)
-                code, output = action(repo)
+                try:
+                    code, output = action(repo)
+                except Skip as reason:
+                    skipped += 1
+                    print(f"skip  {name:13} {kind:5} not tried: {reason}")
+                    continue
             right = (code != 0 and word in output) if kind == "bad" else code == 0
             wrong += not right
             answer = "stopped or reported" if code else "passed"
             print(f"{'ok   ' if right else 'WRONG'} {name:13} {kind:5} {answer}")
             if not right and output:
                 print(output)
+    if skipped:
+        print(f"{skipped} not tried. Run this in your own terminal, outside Claude's sandbox.")
     sys.exit(f"{wrong} wrong answers" if wrong else 0)
 
 
