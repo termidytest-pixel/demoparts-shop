@@ -56,6 +56,7 @@
             {# On a phone, opening a place jumps here. On a laptop it is hidden, so the page stays at the top. #}
             <span id="parts"></span>
             <h2>{{ open_place.name|capfirst }}</h2>
+            {% if fit_count is not None %}<p class="fit-count">Fit your build: {{ fit_count }} of {{ choices|length }}.</p>{% endif %}
             <ul class="parts">
                 {% for choice in choices %}
                     <li>

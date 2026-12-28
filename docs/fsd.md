@@ -62,7 +62,7 @@ Each rule names its wish from the business requirements (B-1 to B-13, B-40).
 *Checked:* build page. The cart and the checkout say nothing about missing parts.
 - CPU-0101 + MB-0201 + RAM-0301: **"Still missing: graphics card, case, power supply."** and **"We do not sell drives and coolers."** These three parts can be ordered.
 
-**R-40 (B-40) The list says how many of its parts fit.** Above the parts of the open place stands **"Fit your build: (number) of (all)."** The second number is every part in the list, also the sold-out ones. The first number is how many of them have none of the texts of R-01 to R-05 and R-27 next to them: a part that we cannot check does not count as one that fits. The line is there only when a part is chosen in another place.
+**R-40 (B-40) The list says how many of its parts fit.** Above the parts of the open place stands **"Fit your build: (number) of (all)."** The second number is every part in the list, also the sold-out ones. The first number is how many of them have none of the texts of R-01 to R-05 and R-27 next to them: a part that we cannot check does not count as one that fits. The line is there only when a part is chosen in another place. When the fit check is broken (R-17), there is no such line.
 *Checked:* build page.
 - No part is chosen, or only MB-0201 with the motherboards open: no such line.
 - CPU-0101 is chosen and the motherboards are open: **"Fit your build: 3 of 6."** Open the processors instead, with only CPU-0101 chosen: no such line.
