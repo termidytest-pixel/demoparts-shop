@@ -217,6 +217,7 @@ The fit checks are a separate part of our shop, the **fit module**. The shop ask
 - which rule it is, for example R-01;
 - the text for the customer, word for word as in that rule;
 - which parts it is about;
+- the numbers it compared, in short, for the log of the shop;
 - whether it stops the order: yes for R-01 to R-04, R-12 and R-27, no for R-05.
 
 **The special cases:**
@@ -226,7 +227,7 @@ The fit checks are a separate part of our shop, the **fit module**. The shop ask
 | A part to compare is not there yet | Nothing about that check | No text about it |
 | Data of a part is missing | An R-05 problem for each missing value; the other checks still run | The R-05 text; the order goes through if nothing else stops it |
 | A product of another kind | Nothing about that product; the six kinds are checked as always | No text about it (R-18) |
-| The module breaks | No answer, or one the shop cannot read. **The shop never takes this as "nothing wrong"** | The R-17 text; the cart works, the checkout stays closed. The shop writes the error down for the developers |
+| The module breaks | No answer, or one the shop cannot read. **The shop never takes this as "nothing wrong"** | The R-17 text; the cart works, the checkout stays closed. The shop writes the error down for the developers and sends them one email, then at most one an hour while customers still meet the fault |
 
 ### The Claude API
 

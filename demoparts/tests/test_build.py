@@ -89,6 +89,7 @@ class BuildPageTests(ShopTestCase):
     """Follows the links on the page, as a customer does."""
 
     def setUp(self):
+        super().setUp()
         self.go(reverse('build'))
 
     def go(self, address):

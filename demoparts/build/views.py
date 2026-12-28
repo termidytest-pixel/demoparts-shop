@@ -5,7 +5,7 @@ part number as its value. Every choice is a link to a new address.
 """
 from django.views.generic import TemplateView
 
-from demoparts.apps.basket.fit import CHECK_IS_BROKEN, check_choice, check_products
+from demoparts.apps.basket.fit import check_choice, check_products, is_broken
 from demoparts.build.parts import (
     PLACES, build_address, get_open_kind, get_parts, get_total)
 from demoparts.compat import (
@@ -81,11 +81,11 @@ class BuildView(TemplateView):
         fit_problems = check_products(part.product for part in chosen.values())
         reasons = {}
         for sku, part in parts[open_kind].items():
-            if CHECK_IS_BROKEN not in fit_problems:
+            if not is_broken(fit_problems):
                 reasons[sku] = check_choice(part.product, others)
-                if CHECK_IS_BROKEN in reasons[sku]:
-                    fit_problems = [CHECK_IS_BROKEN]
-        if CHECK_IS_BROKEN in fit_problems:
+                if is_broken(reasons[sku]):
+                    fit_problems = reasons[sku]
+        if is_broken(fit_problems):
             reasons = {}  # its text shows once, in place of all the others (R-17)
 
         # Missing data (R-05) does not mark a part as wrong.
