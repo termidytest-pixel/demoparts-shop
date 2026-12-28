@@ -208,6 +208,7 @@ HAYSTACK_CONNECTIONS = {
         'INCLUDE_SPELLING': True,
     },
 }
+HAYSTACK_SIGNAL_PROCESSOR = 'demoparts.search_backend.CategorySignalProcessor'
 
 # Development: print emails (order confirmations) in the runserver terminal.
 EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'

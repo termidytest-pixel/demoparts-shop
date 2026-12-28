@@ -1,0 +1,6 @@
+{{ object.upc|default:"" }}
+{{ object.title }}
+{{ object.description|default:"" }}
+{% for category in object.get_categories %}{{ category.name }}
+{% endfor %}{{ object.attr.socket|default:"" }}
+{{ object.attr.memory_type|default:"" }}
