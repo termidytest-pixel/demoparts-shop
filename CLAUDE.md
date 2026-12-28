@@ -45,7 +45,7 @@ The scripts are in `.claude/hooks/`, started by `.claude/settings.json` and `.gi
 
 - **After an edit** of a Python file, ruff and mypy check that file (settings in `pyproject.toml`). Correct what your edit caused. The type errors about `Product` in `demoparts/build/parts.py` are old false alarms: mypy does not understand `get_model`.
 - **Stopped at the edit and at the commit**: a change in `.venv`, and a change to a `test_*` function that is already on `main`. Add a new test instead. When a rule itself changes, the architect changes the test and commits with `TESTS_MAY_CHANGE=1`.
-- **Stopped at the commit**: a key in an added line. Read keys from the environment.
+- **Stopped at the commit**: a key in an added line. Read keys from the environment. The sandbox keeps `.env` closed, so Claude's commits are checked for the shapes of keys but not compared with our real ones; a person's commits are. After a change to this check, a person runs `try_hooks.py` in the terminal: in the sandbox its `.env` checks print `skip`.
 - Never go around a hook. If one is wrong, say so and stop.
 
 ## Team rules
