@@ -33,9 +33,10 @@ Each rule names its wish from the business requirements (B-1 to B-13).
 - Does not fit: CPU-0102 + GPU-0401 + PSU-0601. **"The power supply is too weak: AMD Ryzen 9 7900X (170 W) and ASUS TUF Gaming GeForce RTX 5080 16GB GDDR7 OC Edition (360 W) need 530 W together, 689 W with the 30% reserve. Corsair CX Series CX650 gives 650 W."**
 - The limit, in a test copy with CPU-0102 (170 W) and PSU-0601: set the power draw of GPU-0401 to 330 W, 500 W together: no warning. Set it to 331 W: the R-04 text with 331 W, 501 W and 652 W.
 
-**R-05 (B-7) Missing data does not stop the customer.** The other checks still run. The text is **"We cannot check this: we do not know the (value) of (part)."**, once for each missing value. The values: processor **"socket"**, **"power draw"**; motherboard **"socket"**, **"memory type"**; memory **"memory type"**; graphics card **"length"**, **"power draw"**; case **"maximum graphics card length"**; power supply **"power output"**.
-*Checked:* build page (also next to the part in the list) and cart show the text; the checkout lets the order through.
+**R-05 (B-7) Missing data does not stop the customer.** The other checks still run. The text is **"We cannot check this: we do not know the (value) of (part)."**, once for each missing value. The values: processor **"socket"**, **"power draw"**; motherboard **"socket"**, **"memory type"**; memory **"memory type"**; graphics card **"length"**, **"power draw"**; case **"maximum graphics card length"**; power supply **"power output"**. The parts list that we import must have every one of these values for every part: if one is missing, the import names each gap and changes nothing, and the new version of the shop does not open.
+*Checked:* build page (also next to the part in the list) and cart show the text; the checkout lets the order through; the import of the parts refuses the list.
 - No real part has a gap, so clear the maximum graphics card length of CASE-0503 in a test copy. GPU-0401 + CASE-0503: **"We cannot check this: we do not know the maximum graphics card length of NZXT H5 Flow."** The order goes through. On the build page, with only GPU-0401 chosen, this text is already next to CASE-0503 in the list.
+- In a copy of the parts list, clear the socket of MB-0202 and the maximum graphics card length of CASE-0503, then import it: the import stops and names both, and the catalogue stays as it was.
 
 ## Build page
 

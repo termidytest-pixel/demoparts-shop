@@ -15,4 +15,4 @@ rm -rf db.sqlite3 whoosh_index media staticfiles
 python manage.py collectstatic --no-input
 python manage.py migrate --no-input
 python manage.py oscar_populate_countries --initial-only
-python manage.py import_parts data/parts-january.csv
+python manage.py import_parts
