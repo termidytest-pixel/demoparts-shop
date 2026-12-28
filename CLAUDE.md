@@ -22,6 +22,9 @@ python manage.py check
 python manage.py test
 python manage.py test demoparts.tests.test_cart.CartFitTests.test_r09_old_notice_is_gone
 
+# The 20 questions to the real model: needs DEMOPARTS_ANTHROPIC_API_KEY and costs real money
+python manage.py ask_questions             # once after each change of the assistant; --times 3 before we open
+
 # A new worktree (claude --worktree <name>) has no .venv: make it there, then start Claude again
 python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt -r tools/requirements.txt
 ```
@@ -52,6 +55,7 @@ Almost all behaviour comes from Oscar; `demoparts/` is a thin layer of settings,
   - `model.py` is the AI model; `models.py` holds the database tables.
   - Limit and switch (R-26) are in `limits.py`. Every request to the model needs `reserve()` before it and `settle()` after it. The switch starts as "off"; staff change it at `/dashboard/assistant/`. The shop menu reads it, so every page with that menu needs the migrations. In tests, call `limits.turn(True)` first.
   - The key comes from the environment variable `DEMOPARTS_ANTHROPIC_API_KEY` (Django does not read `.env`). Without it the page says "not available". Tests use a false `ask_model` or a false network, never the real service.
+  - The 20 questions measure the goal of version 1.1: at least 18 right, and no build that does not fit, total over the limit, wrong price or promised discount. The list, agreed by the product owner, is in `twenty_questions.py`. `ask_questions` asks them in a copy of the shop in memory, so the shop's $1.00 per day and its switch stay untouched. Run it after a change of the model, its settings, `INSTRUCTIONS` or the questions to the shop. If a test says that the known answers are no longer true after a change of `data/parts.csv`, ask the product owner for a new answer.
 - **Settings**: `settings.py` star-imports `oscar.defaults` at the top, and the `OSCAR_*` values at the bottom override it. Many effective settings (e.g. `HAYSTACK_SIGNAL_PROCESSOR`) are therefore only visible in Oscar's `defaults.py`.
 - **Templates**: files under `demoparts/templates/oscar/` shadow Oscar's templates of the same path, because `demoparts` comes before the Oscar apps in `INSTALLED_APPS`. They extend the template they shadow (`{% extends "oscar/base.html" %}` inside `oscar/base.html`) and override single blocks rather than copying the whole file. Templates for forked apps go here too: the forked app comes after `oscar.config.Shop` in `INSTALLED_APPS`, so Oscar's version would win over a template inside it.
 - **Models**: get Oscar models through `oscar.core.loading.get_model`, not direct imports, as `import_parts` does.
