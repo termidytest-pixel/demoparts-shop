@@ -79,6 +79,7 @@ Almost all behaviour comes from Oscar; `demoparts/` is a thin layer of settings,
 `data/parts.csv` is the source of the catalogue. `import_parts` matches products by SKU (stored as `Product.upc` and `StockRecord.partner_sku`), so it can be re-run:
 
 - Titles, attributes and prices are overwritten from the CSV, so edits to them in the dashboard are lost. Stock is set only on creation, to preserve sales.
+- A list with a gap in a value that the fit checks compare (`COMPARED_VALUES` in `demoparts/compat/`) is refused before anything is saved, so the build on Render fails (R-05). `test_import.py` also imports the list that `build.sh` names; keep its `import_parts` line plain.
 - Parts removed from the CSV are not deleted from the shop.
 - Product classes (the kinds) are found by `slug`, never by name, because the fit module knows them by slug. A name that staff changed stays after an import.
 - Menu categories are found by `code` (the same word as the kind's slug, not on the staff form), so the name staff gave them stays too. The import only warns about a second category that an older import made; it never deletes one.

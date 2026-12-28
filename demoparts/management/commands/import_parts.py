@@ -2,7 +2,8 @@
 
 Safe to run again: products are matched by SKU and updated in place. Stock is
 set only when a part is first created, so a re-run does not undo sales.
-The search index is updated at the end.
+A list without a value that the fit checks need is refused before anything is
+saved (R-05). The search index is updated at the end.
 """
 import csv
 import re
@@ -18,7 +19,8 @@ from oscar.core.loading import get_model
 from oscar.core.utils import slugify
 
 from demoparts.compat import (
-    CASE, GRAPHICS_CARD, MEMORY, MOTHERBOARD, POWER_SUPPLY, PROCESSOR)
+    CASE, COMPARED_VALUES, GRAPHICS_CARD, MEMORY, MOTHERBOARD, POWER_SUPPLY,
+    PROCESSOR)
 
 Category = get_model('catalogue', 'Category')
 Partner = get_model('partner', 'Partner')
@@ -91,6 +93,23 @@ def get_category(code, name):
     return category
 
 
+def find_gaps(rows):
+    """Name each value that a fit check needs and the list does not have (R-05).
+
+    Without it the check cannot stop an order, so such a list must not open a shop.
+    """
+    gaps = []
+    for row in rows:
+        if row['category'] not in CATEGORIES:
+            continue  # load() refuses it
+        kind = CATEGORIES[row['category']][0]
+        for compared in COMPARED_VALUES:
+            for compared_kind, column, words in compared:
+                if compared_kind == kind and not (row[column] or '').strip():
+                    gaps.append(f"{row['sku']}: {words}")
+    return gaps
+
+
 class Command(BaseCommand):
     help = 'Load the parts in data/parts.csv into the catalogue.'
 
@@ -102,6 +121,12 @@ class Command(BaseCommand):
     def handle(self, *args, path, **options):
         with path.open(newline='', encoding='utf-8-sig') as f:
             rows = list(csv.DictReader(f))
+
+        gaps = find_gaps(rows)
+        if gaps:
+            raise CommandError('\n'.join([
+                f'Nothing was imported: {path} does not have these values, and '
+                'the fit checks need them.', *gaps]))
 
         created_count = 0
         with transaction.atomic():
