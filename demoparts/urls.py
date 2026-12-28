@@ -1,8 +1,8 @@
 from django.apps import apps
 from django.conf import settings
-from django.conf.urls.static import static
 from django.contrib import admin
-from django.urls import include, path
+from django.urls import include, path, re_path
+from django.views.static import serve
 
 from demoparts.build.views import BuildView
 
@@ -19,8 +19,8 @@ urlpatterns = [
 
     path('build-your-pc/', BuildView.as_view(), name='build'),
 
+    # Also with DEBUG off: on Render nobody else serves the product pictures.
+    re_path(r'^media/(?P<path>.*)$', serve, {'document_root': settings.MEDIA_ROOT}),
+
     path('', include(apps.get_app_config('oscar').urls[0])),
 ]
-
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

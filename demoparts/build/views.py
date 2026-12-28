@@ -50,10 +50,15 @@ class BuildView(TemplateView):
 
     def get_context_data(self, **kwargs):
         parts = get_parts(self.request.strategy)
-        # A part number that is unknown, or in the wrong place, is ignored.
+        # A part number that is unknown, or in the wrong place, is not chosen.
         chosen = {
             kind: parts[kind][self.request.GET[kind]]
             for kind in PLACES if self.request.GET.get(kind) in parts[kind]}
+        # A part in the wrong place is one that we sell, so it is not named as unknown.
+        sold = {sku for parts_of_kind in parts.values() for sku in parts_of_kind}
+        unknown = [
+            self.request.GET[kind] for kind in PLACES
+            if self.request.GET.get(kind) and self.request.GET[kind] not in sold]
         open_kind = get_open_kind(self.request.GET)
 
         def address(kind, build):
@@ -93,6 +98,7 @@ class BuildView(TemplateView):
         return super().get_context_data(
             places=places.values(),
             has_parts=bool(chosen),
+            unknown=unknown,
             fit_problems=fit_problems,
             broken_rules={problem.rule for problem in fit_problems},
             notes=get_notes(fit_problems),

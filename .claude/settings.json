@@ -1,6 +1,35 @@
 {
   "permissions": {
+    "allow": [
+      "Bash(python manage.py test *)",
+      "Bash(.venv/bin/python manage.py test *)",
+      "Bash(python manage.py check *)",
+      "Bash(.venv/bin/python manage.py check *)",
+      "Bash(git status *)",
+      "Bash(git log *)",
+      "Bash(git diff *)",
+      "Bash(git show *)"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(*pip install *)",
+      "Bash(*manage.py migrate *)",
+      "Bash(*manage.py makemigrations *)"
+    ],
     "deny": [
+      "Read(//**/.env)",
+      "Edit(//**/.env)",
+      "Read(//**/.env.local)",
+      "Edit(//**/.env.local)",
+      "Read(//**/*.key)",
+      "Edit(//**/*.key)",
+      "Read(~/.ssh/**)",
+      "Edit(~/.ssh/**)",
+      "Bash(git push *--force*)",
+      "Bash(git push -f *)",
+      "Bash(git push * -f)",
+      "Bash(git push * -f *)",
+      "Bash(git push * +*)",
       "Bash(git commit *--no-verify*)",
       "Bash(git commit -n *)",
       "Bash(git commit * -n *)",
@@ -37,5 +66,18 @@
         ]
       }
     ]
+  },
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": true,
+    "allowUnsandboxedCommands": false,
+    "excludedCommands": ["git push *"],
+    "network": { "allowLocalBinding": true },
+    "credentials": {
+      "envVars": [
+        { "name": "JIRA_TOKEN", "mode": "deny" },
+        { "name": "DJANGO_SECRET_KEY", "mode": "deny" }
+      ]
+    }
   }
 }

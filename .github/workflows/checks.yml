@@ -1,0 +1,46 @@
+# The tests and the rule number, on every pull request to main.
+name: Checks
+
+on:
+  pull_request:
+    branches: [main]
+    # "edited" is a new title. The tests run again with it, because the newest run
+    # replaces the older one: a run without tests would hide red tests.
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0 # the rule check compares the commits with main
+          persist-credentials: false
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.12"
+
+      - name: Rule number
+        env:
+          # Anybody can write a title, so it never goes straight into the command.
+          TITLE: ${{ github.event.pull_request.title }}
+        run: python tools/check_rule_numbers.py --base origin/main --title="$TITLE"
+
+      # These run after a wrong number too, so that one run shows everything.
+      - name: Install
+        if: ${{ !cancelled() }}
+        run: pip install -r requirements.txt
+
+      - name: Tests
+        if: ${{ !cancelled() }}
+        run: python manage.py test

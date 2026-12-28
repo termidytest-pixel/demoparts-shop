@@ -8,3 +8,4 @@ One line at the end of every section: a decision, a failure or a number.
 - Section 5: 18 rules became 15 tickets; a useful link in the menu had no rule, so it got a rule first and a ticket after; the second run made no duplicates and found a page that no ticket checked.
 - Section 6: version 1.0 works on our machine, 167 tests; two agents finished two tickets 46 seconds faster and for more money; the table from wish to test found a rule that nobody had asked for (R-16, now B-13).
 - Section 7: the tester bought a PC that cannot be built, because the product owner had said "not in 1.0"; now it is rule R-27; the review found two mistakes in our own code that we had not planted.
+- Section 8: the shop is ready for a public address (the release ran on a stand-in on our machine), it had one bad release with a healthy face, and it has a way back in one step.

@@ -19,5 +19,5 @@ Report only what the diff shows. Name the file, the line and what goes wrong for
 
 ## Do not report
 - Style, unused imports and types: ruff and mypy check each Python file after Claude's edit. The `Product` type errors in `demoparts/build/parts.py` are false alarms.
-- Keys in added lines, changes in `.venv`, changed `test_*` functions from `main`: the commit hook stops them. The old `SECRET_KEY` is SHOP-1.
+- Keys in added lines, changes in `.venv`, changed `test_*` functions from `main`: the commit hook stops them. The old `SECRET_KEY` is out of the code since SHOP-1; it stays in the history.
 - Wording of the fit texts, and the demo notice on existing pages: tests compare them word for word.

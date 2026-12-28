@@ -10,9 +10,12 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+import os
 from pathlib import Path
 
 from oscar.defaults import *  # noqa: F401,F403
+
+from demoparts.secret_key import read_secret_key
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -21,11 +24,15 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-7ll^(y+4osu7tv*2pcxk@ved8-@*blvl4(ebb_7zgoj^ehc$3p'
+# Render sets RENDER in its builds and its services. What differs there is at the
+# end of this file.
+ON_RENDER = 'RENDER' in os.environ
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = not ON_RENDER
+
+# From DJANGO_SECRET_KEY. Without it: a random key while DEBUG is on, else an error.
+SECRET_KEY = read_secret_key(os.environ, DEBUG)
 
 ALLOWED_HOSTS = []
 
@@ -137,6 +144,9 @@ DATABASES = {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': BASE_DIR / 'db.sqlite3',
         'ATOMIC_REQUESTS': True,
+        # A request that first reads and then writes would fail at once with
+        # "database is locked" when another one writes. This way it waits.
+        'OPTIONS': {'transaction_mode': 'IMMEDIATE', 'timeout': 20},
     }
 }
 
@@ -221,3 +231,36 @@ OSCAR_ORDER_STATUS_PIPELINE = {
 # No search filters in the sidebar: Whoosh splits their values into word stems
 # ("graphic", "suppli"). Customers browse by category instead.
 OSCAR_SEARCH_FACETS = {'fields': {}, 'queries': {}}
+
+
+# The two copies on Render, see render.yaml and docs/release.md
+
+if ON_RENDER:
+    ALLOWED_HOSTS = [os.environ['RENDER_EXTERNAL_HOSTNAME']]
+    # Render takes HTTPS and passes it on to us as HTTP, so Django has to be told
+    # that forms from the HTTPS address are ours.
+    CSRF_TRUSTED_ORIGINS = [f'https://{host}' for host in ALLOWED_HOSTS]
+
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    OSCAR_BASKET_COOKIE_SECURE = True
+    OSCAR_RECENTLY_VIEWED_COOKIE_SECURE = True
+
+    # Nobody else serves the CSS. The names stay without hashes, because with
+    # them one missing file turns a whole page into an error.
+    MIDDLEWARE.insert(1, 'whitenoise.middleware.WhiteNoiseMiddleware')
+    STORAGES = {
+        'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+        'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage'},
+    }
+
+    # Printed emails would put the names and addresses of visitors into the logs.
+    EMAIL_BACKEND = 'django.core.mail.backends.dummy.EmailBackend'
+
+    # With DEBUG off, Django prints no errors by itself.
+    LOGGING = {
+        'version': 1,
+        'disable_existing_loggers': False,
+        'handlers': {'console': {'class': 'logging.StreamHandler'}},
+        'root': {'handlers': ['console'], 'level': 'WARNING'},
+    }

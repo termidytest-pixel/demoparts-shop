@@ -22,6 +22,12 @@ python manage.py check
 python manage.py test
 python manage.py test demoparts.tests.test_cart.CartFitTests.test_r09_old_notice_is_gone
 
+# Ticket and rule in every commit since main; --title "..." checks a pull request title too
+python tools/check_rule_numbers.py
+
+# Is a running shop good or bad? The five signs of docs/release.md; places two test orders
+python tools/smoke_check.py https://...
+
 # A new worktree (claude --worktree <name>) has no .venv: make it there, then start Claude again
 python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt -r tools/requirements.txt
 ```
@@ -44,8 +50,39 @@ The scripts are in `.claude/hooks/`, started by `.claude/settings.json` and `.gi
 
 ## Team rules
 
-- **Plan first**: before changing code for a ticket, show the plan and wait for a yes, so that we can correct the direction before the code exists.
+- **Plan first**: before changing code for a ticket, show the plan and wait for a yes, so that we can correct the direction before the code exists. Exception: `/write-ticket`, where the start of the command is the yes.
 - **Guest and signed in**: test every "Place order" case both as a guest and as a signed-in customer, because R-11 asks for both and they reach that button by different paths.
+
+## What Claude may do
+
+- **Without asking**: run the tests and `manage.py check`, and read git (`status`, `log`, `diff`, `show`).
+- **After a question**: `git push`, installing packages, and `migrate` or `makemigrations`.
+- **Never**: read or change `.env` or another file with keys, also not through a script, or force a push. `.claude/settings.json` enforces these lists and its sandbox stops the scripts; if it blocks something, tell the user instead of looking for a way around.
+
+## Pull requests
+
+Two jobs in `.github/workflows/` start on every pull request to `main`. The repository is public, so their logs are too.
+
+- **Checks**: `tools/check_rule_numbers.py` and all tests. A rule counts only if it has its own heading in `docs/fsd.md` (`**R-01 (`); keep that form.
+- **Review**: Claude reads the change by `REVIEW.md` from `main`, if it is there, and comments. It has no Bash and cannot write to the code. Pull requests from forks get no review, because GitHub gives them no secrets.
+- `.claude/settings.json` also reaches the Review job, which runs on a computer without our sandbox. The job turns the sandbox off with `--settings` in `claude_args`; after a change to `settings.json`, check that Review still starts.
+
+## Tickets from GitHub
+
+The label `claude` on an issue starts `.github/workflows/ticket.yml`: Claude writes the plan, the tests and the code, and the workflow opens a draft pull request. A person reviews and merges, always.
+
+- **Instruction**: `.claude/skills/write-ticket/SKILL.md`. The same on your machine: `/write-ticket SHOP-45`, or with a file that has the ticket. It only changes files.
+- **Issue**: the title starts with the ticket and the rule (`SHOP-41 R-00: ...`), the rule is in `docs/fsd.md` on `main`, and somebody who works on the repository wrote the issue. Otherwise a comment says why nothing started.
+- **Three jobs**: only the last one can write to the repository, and Claude does not run in it. Keep it so: Claude's job has our API key and runs commands.
+- **Checks and Review** of such a pull request wait until a person presses "Approve workflows to run", because GitHub's own token opened it.
+- Here the sandbox of `.claude/settings.json` stays on, unlike in Review. After a change to that file, check that this workflow still starts too.
+
+## Release
+
+Two free services on Render, in `render.yaml`: staging follows `main`, the public shop is deployed only by a person. `docs/release.md` says what a bad release is, who rolls back and how; `docs/release-notes.md` is for customers.
+
+- `build.sh` makes the database, the index and the static files from nothing in every build, and deletes the old ones first. It refuses to run outside Render; do not go around that.
+- Render's free level has no disk: what is written after the deploy is lost at the next sleep. `/accounts/login/` is the health check because it is light; a slow one makes Render restart the shop.
 
 ## Architecture
 
@@ -56,6 +93,8 @@ Almost all behaviour comes from Oscar; `demoparts/` is a thin layer of settings,
 - **Fit checks**: the rules live only in `demoparts/compat/`, which imports nothing from the shop. The cart, the checkout and the build page all ask it through `demoparts/apps/basket/fit.py`; a new attribute to compare must be added to `FIT_ATTRIBUTES` there. When the module breaks, `fit.py` logs the error and answers with one R-17 problem that stops the order, so never call `check_build` past it. The checkout stops an order in `check_basket_is_valid` (`demoparts/apps/checkout/session.py`), not in `get_pre_conditions`, which "Place order" goes past. Run the tests after every Oscar upgrade: if Oscar renames that method, the check stops silently. See `docs/decisions/0001-where-the-fit-check-runs.md`.
 - **Build page**: `demoparts/build/views.py`, at `/build-your-pc/`. It is our own page, not an Oscar fork. The build lives only in the address (`?processor=CPU-0101&case=CASE-0502`): every choice is a link and the server draws the page again, so the rules need no copy in JavaScript. Each fit text is in the HTML twice, above the drawing (phone) and in it (laptop), and `build.css` hides one of them; only the R-17 text is above the drawing at every width. "Put the build in the cart" posts to `PutBuildView` in `demoparts/apps/basket/views.py`; it and the page find the parts through `demoparts/build/parts.py`.
 - **Settings**: `settings.py` star-imports `oscar.defaults` at the top, and the `OSCAR_*` values at the bottom override it. Many effective settings (e.g. `HAYSTACK_SIGNAL_PROCESSOR`) are therefore only visible in Oscar's `defaults.py`.
+- **On Render**: Render sets `RENDER`, and that turns `DEBUG` off and switches on the block at the end of `settings.py` (host, secure cookies, WhiteNoise, no emails, errors in the log). Everywhere else `DEBUG` is on.
+- **Secret key**: it comes from `DJANGO_SECRET_KEY` in the environment, through `demoparts/secret_key.py`; Django does not open `.env` itself. Without it, every start gets a new random key while `DEBUG` is on (tests, Checks and Claude's sandbox work, but a restart of `runserver` signs everybody out), and with `DEBUG` off Django does not start. Render makes a key for each of the two services.
 - **Templates**: files under `demoparts/templates/oscar/` shadow Oscar's templates of the same path, because `demoparts` comes before the Oscar apps in `INSTALLED_APPS`. They extend the template they shadow (`{% extends "oscar/base.html" %}` inside `oscar/base.html`) and override single blocks rather than copying the whole file. Templates for forked apps go here too: the forked app comes after `oscar.config.Shop` in `INSTALLED_APPS`, so Oscar's version would win over a template inside it.
 - **Models**: get Oscar models through `oscar.core.loading.get_model`, not direct imports, as `import_parts` does.
 
@@ -64,6 +103,7 @@ Almost all behaviour comes from Oscar; `demoparts/` is a thin layer of settings,
 `data/parts.csv` is the source of the catalogue. `import_parts` matches products by SKU (stored as `Product.upc` and `StockRecord.partner_sku`), so it can be re-run:
 
 - Titles, attributes and prices are overwritten from the CSV, so edits to them in the dashboard are lost. Stock is set only on creation, to preserve sales.
+- A list with a gap in a value that the fit checks compare (`COMPARED_VALUES` in `demoparts/compat/`) is refused before anything is saved, so the build on Render fails (R-05). `test_import.py` also imports the list that `build.sh` names; keep its `import_parts` line plain.
 - Parts removed from the CSV are not deleted from the shop.
 - Product classes (the kinds) are found by `slug`, never by name, because the fit module knows them by slug. A name that staff changed stays after an import.
 - Menu categories are found by `code` (the same word as the kind's slug, not on the staff form), so the name staff gave them stays too. The import only warns about a second category that an older import made; it never deletes one.
