@@ -10,7 +10,7 @@ The addresses are in **Settings > Secrets and variables > Actions > Variables**:
 ## What we call a bad release
 
 1. A page answers with an error.
-2. The good build cannot be ordered for $972.96.
+2. The good build cannot be ordered for its price: $972.96 before the discount for a full set, $924.31 with it (R-31).
 3. A build that does not fit can be ordered.
 4. A page does not say that this is a demo shop.
 5. A visitor sees Django's yellow debug page.

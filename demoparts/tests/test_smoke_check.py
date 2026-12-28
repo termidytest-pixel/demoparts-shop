@@ -4,14 +4,16 @@ import importlib.util
 import tempfile
 from contextlib import redirect_stderr, redirect_stdout
 from copy import deepcopy
+from importlib import import_module
 from io import StringIO
 from pathlib import Path
 from unittest import mock
 
+from django.apps import apps
 from django.conf import settings
 from django.core.management import call_command
 from django.test import LiveServerTestCase, override_settings
-from oscar.core.loading import get_class
+from oscar.core.loading import get_class, get_model
 
 from demoparts.tests.base import Country, Order, OwnIndexMixin, ShopTestCase, StockRecord
 
@@ -20,6 +22,7 @@ spec = importlib.util.spec_from_file_location(
 smoke_check = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(smoke_check)
 
+ConditionalOffer = get_model('offer', 'ConditionalOffer')
 CheckoutSessionMixin = get_class('checkout.session', 'CheckoutSessionMixin')
 
 
@@ -77,6 +80,48 @@ class SmokeCheckTests(OwnIndexMixin, LiveServerTestCase):
     def test_sign_2_sold_out(self):
         StockRecord.objects.filter(partner_sku='PSU-0601').update(num_in_stock=0)
         self.assert_bad(2, '(guest)', '(signed in)')
+
+    # The good build has one price before the discount for a full set (R-31), and one with it.
+
+    def set_offer(self, is_on):
+        """These tests empty the database, so the offer of the migration can be missing."""
+        if not ConditionalOffer.objects.filter(slug='full-set').exists():
+            import_module(
+                'demoparts.discount.migrations.0002_full_set_offer').create_offer(apps, None)
+        ConditionalOffer.objects.filter(slug='full-set').update(
+            status=ConditionalOffer.OPEN if is_on else ConditionalOffer.SUSPENDED)
+
+    def check_good_shop(self, *totals):
+        status, output = self.run_check()
+        self.assertEqual(status, 0, output)
+        self.assertEqual(
+            [str(order.total_incl_tax) for order in Order.objects.all()], list(totals))
+
+    def test_good_shop_with_the_discount(self):
+        self.set_offer(True)
+        self.check_good_shop('924.31', '924.31')
+
+    def test_good_shop_without_the_discount(self):
+        self.set_offer(False)
+        self.check_good_shop('972.96', '972.96')
+
+    def test_sign_2_cart_forgets_the_discount_of_the_build_page(self):
+        self.set_offer(True)
+        with mock.patch(
+                'demoparts.discount.models.FullSetCondition.is_satisfied', return_value=False):
+            self.assert_bad(2, 'the cart does not say $924.31', '(guest)', '(signed in)')
+
+    def test_sign_2_wrong_discount(self):
+        self.set_offer(True)
+        with mock.patch('demoparts.discount.full_set.PERCENT', 6):
+            self.assert_bad(2, 'the build page', '$924.31', '(guest)', '(signed in)')
+
+    def test_sign_2_names_both_prices_as_in_the_document(self):
+        document = (settings.BASE_DIR / 'docs' / 'release.md').read_text()
+        [line] = [line for line in document.splitlines() if line.startswith('2. The good')]
+        for text in (line, smoke_check.SIGNS[2]):
+            self.assertIn('$972.96', text)
+            self.assertIn('$924.31', text)
 
     def test_sign_3_checkout_opens(self):
         with mock.patch('demoparts.apps.checkout.session.check_basket', return_value=[]):
