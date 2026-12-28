@@ -20,7 +20,7 @@ Somebody who builds their first PC does not know which parts fit together. An or
 ## One failure
 Version 1.0 did not check whether the motherboard fits into the case. We knew that 9 of the 30 pairs in our catalogue do not fit, and wrote "not in version 1.0". All tests were green, because no rule asked for this.
 
-Then our tester bought such a PC: a large motherboard in a case for smaller ones. The shop said nothing and took the order. That PC cannot be built, and preventing this is the reason for the shop.
+Then our tester, a Claude agent that tries the shop like a customer, bought such a PC: a large motherboard in a case for smaller ones. The shop said nothing and took the order. That PC cannot be built, and preventing this is the reason for the shop.
 
 The product owner changed the decision. It is now [rule R-27](docs/fsd.md), checked on the build page, in the cart and at the checkout ([plan](docs/plans/SHOP-33/plan.md)).
 
