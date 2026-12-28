@@ -10,7 +10,8 @@ from itertools import count
 from oscar.core.loading import get_class
 
 from demoparts.apps.basket.fit import CHECK_IS_BROKEN, check_products
-from demoparts.build.parts import PLACES, get_parts
+from demoparts.build.parts import PLACES, build_address, get_parts
+from demoparts.compat import PROCESSOR
 
 Selector = get_class('partner.strategy', 'Selector')
 
@@ -38,6 +39,11 @@ class Build:
     @property
     def total(self):
         return sum((part.price for part in self.parts), Decimal('0.00'))
+
+    @property
+    def address(self):
+        """The build page with these parts, for "Change this build" (R-23)."""
+        return build_address(PROCESSOR, {part.kind: part.sku for part in self.parts})
 
     @property
     def as_words(self):
