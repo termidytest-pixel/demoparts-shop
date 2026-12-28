@@ -1,6 +1,6 @@
 # DemoParts 1.0 and 1.1: how the shop must behave
 
-Each rule names its wish from the business requirements (B-1 to B-22, B-33).
+Each rule names its wish from the business requirements (B-1 to B-22, B-30 to B-33).
 
 - Parts are given by part number. **Text in bold quotes is exactly what the customer reads.**
 - "No warning" means that the page shows none of the texts of R-01 to R-05, R-12, R-17 and R-27. On the build page this is about the chosen parts; the lists can still show texts next to other parts (R-07).
@@ -110,6 +110,37 @@ Each rule names its wish from the business requirements (B-1 to B-22, B-33).
 - CPU-0101 + MB-0202 + the cable: the R-01 text, and "Proceed to checkout" takes the customer back to the cart as in R-11.
 - In a test copy, change the name of the kind "Motherboard" to "Mainboard" on the staff pages. CPU-0101 + MB-0202: still the R-01 text, and no order is made.
 - After that change of name, run the import of the parts again: there is still one kind for motherboards, not a second one. CPU-0101 + MB-0202: still the R-01 text, and no order is made.
+
+## Second request
+
+**R-30 (B-30) A signed-in customer saves a build and opens it again.** On the build page they write a name and click **"Save this build"**. One part is enough, and a build that does not fit can be saved too. If the name is taken: **"You already have a build with this name. Do you want to replace it?"** The old build stays until they click **"Replace"**. The page **"Saved builds"** in the account shows each name with its total at today's prices, the lower price next to it when the full set gets it (R-33), and **"Delete"**. The build page has a link to it. A click on a name opens the build on the build page, with today's prices and fit texts. A part that is sold out stays in the build: **"(part) is sold out."** A part that we no longer sell leaves its place empty and is not in the total: **"We no longer sell (part)."** A guest sees **"Sign in to save this build"** in place of the name and the button, and after signing in is back at the same build. Nobody can open or delete the builds of another customer.
+*Checked:* build page, account.
+- Signed in, save the good build as "Games": the list has "Games" with **"$972.96"**. Set the price of GPU-0402 to $259.00 in a test copy: the list shows **"$982.96"**. A click on "Games" opens the six parts with **"Total: $982.96"**.
+- Choose only CPU-0101 and MB-0202 and save them as "Games" too: the question shows. Without **"Replace"**, "Games" still has six parts. With it, "Games" has these two, and opening it shows the R-01 text.
+- Save the good build. In a test copy, set the stock of MB-0201 to 0 and take GPU-0402 out of the shop ("Is public" off on the staff pages). Open the build: **"ASUS PRIME B760M-A AX is sold out."**, **"We no longer sell Intel Arc B580 graphics (Intel's own card)."**, **"Still missing: graphics card."** and **"Total: $723.96"**. The list shows **"$723.96"** too.
+- As a guest, choose CPU-0101 and CASE-0502, click **"Sign in to save this build"** and sign in: the build page has both parts and can save them.
+
+**R-31 (B-31) A full set costs 5% less.** A full set is one part of each of the six kinds, and the fit check finds no problem, not R-05 either. The discount is 5% of the six parts, rounded to the nearest cent; half a cent goes up. Other products in the cart get nothing off. It does not matter how the parts came into the cart. Guests get it too. It does not combine with another offer on the same parts. Staff can switch it off on the staff pages. While the check is broken (R-17) there is no discount. The build page keeps **"Total: ..."** without the discount and adds a line with the lower price. The cart does not say what is missing for the discount (R-08).
+*Checked:* build page, cart, checkout, the order. Test the order as a guest and as a signed-in customer.
+- The good build on the build page: **"Total: $972.96"** and **"With 5% off for a full set: $924.31"**. In the cart and in the order: **"5% off for a full set"**, a discount of **"$48.65"** and **"$924.31"**. Add the six parts from their product pages: the same. With GPU-0401 in place of GPU-0402: **"Total: $2,823.95"** and **"With 5% off for a full set: $2,682.75"**.
+- The good build without PSU-0601, or with MB-0202 in place of MB-0201, or with CASE-0503 without its maximum graphics card length in a test copy: no discount on the build page and in the cart.
+- The good build and a cable for $5.00 in a test copy, as in R-18: a discount of **"$48.65"** and **"$929.31"**.
+- Switch the offer off on the staff pages: the good build costs $972.96 in the cart, and the build page has no line about 5%.
+
+**R-32 (B-32) The last piece says so.** When exactly one piece can still be bought, **"Only 1 left"** stands next to the part. Pieces in orders that are already placed do not count as left. The part can be chosen, and choosing it does not reserve it.
+*Checked:* build page (in the list and under **"Your build"**), product page, category pages.
+- Set the stock of MB-0201 to 1 in a test copy: the text is next to it in all these places, and no other part has it. Stock 2: no text. Stock 0: only **"Sold out"** on the build page (R-16).
+- Stock 1 and CPU-0103 chosen: MB-0201 has both **"Only 1 left"** and the R-01 text, and can be chosen.
+- Set the stock of MB-0201 to 2 and order the good build: now **"Only 1 left"** is next to it.
+
+**R-33 (B-30, B-31) One build has one price on every page.** Where the shop shows the total of a build, it also shows the lower price when the full set gets it (R-31). The build page, the list of saved builds, the cart, the checkout and the order show the same two amounts for the same parts at the same prices. In the list, **"With 5% off for a full set: ..."** stands next to the total, in the words of the build page. A build that does not get the discount shows only its total, on every page. A placed order keeps the prices of its day.
+*Checked:* build page, the list of saved builds, cart, checkout, the order. Test the order as a guest, without the list, and as a signed-in customer.
+- One build through all the pages, signed in. Save the good build as "Games". In a test copy, set the price of GPU-0402 to $259.00, then come back to it:
+  1. The list: "Games" with **"$982.96"** and **"With 5% off for a full set: $933.81"**.
+  2. A click on "Games", the build page: **"Total: $982.96"** and **"With 5% off for a full set: $933.81"**.
+  3. **"Put the build in the cart"**, the cart: $982.96 before the discount, **"5% off for a full set"** with **"$49.15"**, and **"$933.81"** to pay.
+  4. The last page before "Place order", the confirmation and the order in the account: the same three amounts as in the cart.
+  5. Switch the offer off on the staff pages: the list and the build page show only $982.96, without a line about 5%. The placed order still shows **"$933.81"**.
 
 ## All pages
 

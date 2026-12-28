@@ -10,3 +10,4 @@ One line at the end of every section: a decision, a failure or a number.
 - Section 7: the tester bought a PC that cannot be built, because the product owner had said "not in 1.0"; now it is rule R-27; the review found two mistakes in our own code that we had not planted.
 - Section 8: the shop is ready for a public address (the release ran on a stand-in on our machine), it had one bad release with a healthy face, and it has a way back in one step.
 - Section 9: version 1.1 took 47.0 minutes, and we had said 44 at most; the assistant missed its goal in one run (17 of 20) and reached it after one clearer instruction; it passed on a false recall from a guest's review, so now every review waits for our staff (R-29).
+- Section 12: three agents finished three tickets without one conflict, 217 tests were green, and one saved build had two prices; the mistake was in our own rule R-30, and a test protected it (now R-33).

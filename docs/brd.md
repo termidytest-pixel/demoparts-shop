@@ -39,6 +39,11 @@ We check both numbers before we open, on a list of builds whose right answers th
 - **B-12** Every page says that this is a demo shop and nothing is sold.
 - **B-33** The search also finds parts by their kind and by their socket or memory type, such as "motherboard" or "AM5".
 
+**Second request**
+- **B-30** A signed-in customer saves a build under a name and opens it again later. The list in the account shows the name of each saved build and its total at today's prices.
+- **B-31** A full set, all six parts that fit each other, costs 5% less.
+- **B-32** When only one piece of a part is left, the customer sees it before they choose it.
+
 ## Not in version 1.0
 - Any other fit check, such as the power supply size against the case
 - Several PCs in one order, or a "not for this PC" mark

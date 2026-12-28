@@ -1,0 +1,32 @@
+{% extends "oscar/customer/baseaccountpage.html" %}
+{% load currency_filters %}
+
+{% block tabcontent %}
+    {% if builds %}
+        <table class="table table-striped table-bordered">
+            <tr>
+                <th>Name</th>
+                <th>Total</th>
+                <th></th>
+            </tr>
+            {% for row in builds %}
+                <tr>
+                    <td class="text-break"><a href="{% url "saved_builds:open" pk=row.build.pk %}">{{ row.build.name }}</a></td>
+                    <td>
+                        {{ row.total|currency }}
+                        {# The line of the build page, so both use the same words (R-33). #}
+                        {% include "oscar/build/partials/discount.html" with full_set_price=row.full_set_price only %}
+                    </td>
+                    <td>
+                        <form method="post" action="{% url "saved_builds:delete" pk=row.build.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-secondary" aria-label="Delete {{ row.build.name }}">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+            {% endfor %}
+        </table>
+    {% else %}
+        <p>You have no saved builds.</p>
+    {% endif %}
+{% endblock %}

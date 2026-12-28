@@ -1,0 +1,8 @@
+{% extends "oscar/customer/baseaccountpage.html" %}
+
+{% block standard_tabs %}
+    {{ block.super }}
+    <li class="nav-item">
+        <a href="{% url "saved_builds:list" %}" class="nav-link{% if active_tab == "saved-builds" %} active{% endif %}">Saved builds</a>
+    </li>
+{% endblock %}

@@ -39,6 +39,7 @@ NOTICE = (
     'This shop is not connected with the makers of the parts.')
 DEBUG_TEXT = 'DEBUG = True'  # Django's debug pages say why they show
 CART = '/basket/'
+PUT_BUILD = '/basket/put-build/'
 THANK_YOU = '/checkout/thank-you/'
 
 ANSWER_SECONDS = 60
@@ -110,10 +111,14 @@ class Page:
         self.links = parser.links
         self.forms = parser.forms
 
-    def form_with(self, field):
-        """The address and the values of the form that has this field, or None."""
+    def form_with(self, field, target=''):
+        """The address and the values of the form that has this field, or None.
+
+        With a target, only the form that is sent there: on the build page, "Save this
+        build" sends the same parts.
+        """
         for action, fields in self.forms:
-            if field in fields:
+            if field in fields and action.endswith(target):
                 return urljoin(self.address, action), dict(fields)
         return None
 
@@ -158,9 +163,9 @@ class Browser:
             raise Bad(NO_NOTICE, page.path)
         return page
 
-    def send(self, page, field, sign, **changes):
+    def send(self, page, field, sign, target='', **changes):
         """Send the form that has this field. Without such a form, it is this sign."""
-        form = page.form_with(field)
+        form = page.form_with(field, target)
         if form is None:
             raise Bad(sign, f'{page.path} has no form with "{field}"')
         address, fields = form
@@ -170,7 +175,7 @@ class Browser:
         page = self.open(f'/build-your-pc/?{urlencode(build)}')
         if build is GOOD_BUILD and f'Total: {TOTAL}' not in page.text:
             raise Bad(sign, f'the build page does not say "Total: {TOTAL}"')
-        cart = self.send(page, 'processor', sign)
+        cart = self.send(page, 'processor', sign, target=PUT_BUILD)
         if cart.path != CART:
             raise Bad(sign, f'the build does not go into the cart, we are at {cart.path}')
         return cart

@@ -43,6 +43,7 @@ class BuildPart:
     product: Product
     price: Decimal
     is_sold_out: bool
+    is_last: bool  # exactly one piece can still be bought (R-32)
 
     @property
     def sku(self):
@@ -85,8 +86,16 @@ def get_parts(strategy):
             parts[product.product_class.slug][product.upc] = BuildPart(
                 product=product,
                 price=price.incl_tax if price.is_tax_known else price.excl_tax,
-                is_sold_out=not info.availability.is_available_to_buy)
+                is_sold_out=not info.availability.is_available_to_buy,
+                # The number leaves out the pieces in placed orders. Without
+                # stock tracking there is no number.
+                is_last=getattr(info.availability, 'num_available', None) == 1)
     return parts
+
+
+def get_total(prices):
+    """Return the sum of the prices, without the discount for a full set (R-31)."""
+    return sum(prices, Decimal('0.00'))
 
 
 def get_open_kind(parameters):

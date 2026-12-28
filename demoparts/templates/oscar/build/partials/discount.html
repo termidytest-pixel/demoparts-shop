@@ -1,0 +1,3 @@
+{% load currency_filters %}
+{# R-31: the price with the discount for a full set. Stands in the bar at the bottom, at the total. Styles: the R-31 section of build.css. #}
+{% if full_set_price is not None %}<p class="full-set">With 5% off for a full set: {{ full_set_price|currency }}</p>{% endif %}

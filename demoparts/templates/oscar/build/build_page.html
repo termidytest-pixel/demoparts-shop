@@ -44,6 +44,7 @@
                             {% if place.part %}
                                 <span{% if place.is_wrong %} class="bad"{% endif %}>{{ place.part.name }} <span class="no">{{ place.part.sku }}</span></span>
                                 <span class="price">{{ place.part.price|currency }}</span>
+                                {% include "oscar/build/partials/last_item.html" with part=place.part %}
                             {% else %}
                                 <span class="none">Still missing</span>
                             {% endif %}
@@ -54,6 +55,7 @@
                     </li>
                 {% endfor %}
             </ul>
+            {% include "oscar/build/partials/saved_builds.html" %}
         </section>
         <section>
             {# On a phone, opening a place jumps here. On a laptop it is hidden, so the page stays at the top. #}
@@ -68,6 +70,7 @@
                             <span class="price">{{ choice.part.price|currency }}</span>
                             <span class="facts"><span class="no">{{ choice.part.sku }}</span> &nbsp;{{ choice.part.facts }}</span>
                             {% if choice.part.is_sold_out %}<span class="tag">Sold out</span>{% endif %}
+                            {% include "oscar/build/partials/last_item.html" with part=choice.part %}
                             {% for problem in choice.problems %}
                                 <span class="why{% if not problem.stops_order %} unknown{% endif %}">{{ problem.text }}</span>
                             {% endfor %}
@@ -84,6 +87,7 @@
                 <p>We do not sell drives and coolers.</p>
             </section>
             <strong>Total: {{ total|currency }}</strong>
+            {% include "oscar/build/partials/discount.html" %}
             <form class="put" method="post" action="{% url "basket:put-build" %}">
                 {% csrf_token %}
                 {% for place in places %}

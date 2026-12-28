@@ -21,6 +21,7 @@ urlpatterns = [
     path('admin/', admin.site.urls),
 
     path('build-your-pc/', BuildView.as_view(), name='build'),
+    path('accounts/saved-builds/', include('demoparts.saved_builds.urls')),
 
     # Also with DEBUG off: on the server nobody else serves the product pictures.
     re_path(r'^media/(?P<path>.*)$', serve, {'document_root': settings.MEDIA_ROOT}),

@@ -1,0 +1,5 @@
+{# R-30: the chosen parts and the open list, as hidden fields. Included in both forms of saved_builds.html. #}
+{% for place in places %}
+    {% if place.part %}<input type="hidden" name="{{ place.kind }}" value="{{ place.part.sku }}">{% endif %}
+{% endfor %}
+<input type="hidden" name="place" value="{{ open_place.kind }}">
