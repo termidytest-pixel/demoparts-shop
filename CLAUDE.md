@@ -64,7 +64,7 @@ The scripts are in `.claude/hooks/`, started by `.claude/settings.json` and `.gi
 
 ## Pull requests
 
-Two jobs in `.github/workflows/` start on every pull request to `main`. The repository is public, so their logs are too.
+Two jobs in `.github/workflows/` start on every pull request to `main`. When the repository is public, their logs are too.
 
 - **Checks**: `tools/check_rule_numbers.py` and all tests. A rule counts only if it has its own heading in `docs/fsd.md` (`**R-01 (`); keep that form.
 - **Review**: Claude reads the change by `REVIEW.md` from `main`, if it is there, and comments. It has no Bash and cannot write to the code. Pull requests from forks get no review, because GitHub gives them no secrets.

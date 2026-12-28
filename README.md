@@ -14,7 +14,7 @@ Somebody who builds their first PC does not know which parts fit together. An or
 
 ## How we know that it works
 - **Rules:** 34 [written rules](docs/fsd.md) with examples, and a [table](docs/traceability.md) from each wish to its tests.
-- **Tests:** 459 automatic tests pass. They never use the real AI model.
+- **Tests:** 470 automatic tests pass. They never use the real AI model.
 - **The assistant, with the real model:** 20 fixed questions; the goal is at least 18 right in every run. One of the first four runs had only 17. After one clearer instruction, three runs had 19, 18 and 20. That is few: [the results](docs/plans/SHOP-68/results.md) say what they do not prove. The shop has changed since then, and we have not asked the questions again.
 
 ## One failure
