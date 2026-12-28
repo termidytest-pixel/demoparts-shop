@@ -36,7 +36,7 @@ No linter is configured.
 
 ## Team rules
 
-- **Plan first**: before changing code for a ticket, show the plan and wait for a yes, so that we can correct the direction before the code exists.
+- **Plan first**: before changing code for a ticket, show the plan and wait for a yes, so that we can correct the direction before the code exists. Exception: `/write-ticket`, where the start of the command is the yes.
 - **Guest and signed in**: test every "Place order" case both as a guest and as a signed-in customer, because R-11 asks for both and they reach that button by different paths.
 
 ## What Claude may do
@@ -52,6 +52,16 @@ Two jobs in `.github/workflows/` start on every pull request to `main`. The repo
 - **Checks**: `tools/check_rule_numbers.py` and all tests. A rule counts only if it has its own heading in `docs/fsd.md` (`**R-01 (`); keep that form.
 - **Review**: Claude reads the change by `REVIEW.md` from `main`, if it is there, and comments. It has no Bash and cannot write to the code. Pull requests from forks get no review, because GitHub gives them no secrets.
 - `.claude/settings.json` also reaches the Review job, which runs on a computer without our sandbox. The job turns the sandbox off with `--settings` in `claude_args`; after a change to `settings.json`, check that Review still starts.
+
+## Tickets from GitHub
+
+The label `claude` on an issue starts `.github/workflows/ticket.yml`: Claude writes the plan, the tests and the code, and the workflow opens a draft pull request. A person reviews and merges, always.
+
+- **Instruction**: `.claude/skills/write-ticket/SKILL.md`. The same on your machine: `/write-ticket SHOP-45`, or with a file that has the ticket. It only changes files.
+- **Issue**: the title starts with the ticket and the rule (`SHOP-41 R-00: ...`), the rule is in `docs/fsd.md` on `main`, and somebody who works on the repository wrote the issue. Otherwise a comment says why nothing started.
+- **Three jobs**: only the last one can write to the repository, and Claude does not run in it. Keep it so: Claude's job has our API key and runs commands.
+- **Checks and Review** of such a pull request wait until a person presses "Approve workflows to run", because GitHub's own token opened it.
+- Here the sandbox of `.claude/settings.json` stays on, unlike in Review. After a change to that file, check that this workflow still starts too.
 
 ## Release
 
