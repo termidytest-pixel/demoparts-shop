@@ -131,7 +131,7 @@ This is version 1.1. The assistant's own words change each time, so we check the
 **R-21 (B-14) The limit is too low.** The shop calculates the lowest price: **"The cheapest full PC in our shop costs $852.96 today. Do you want to raise your limit?"** No build over the limit shows before the customer agrees.
 - "A PC for games, 700 dollars": this text and no build.
 
-**R-22 (B-18) Only real prices.** Every dollar amount in an answer is a price in the shop, a correct total or the customer's own limit. Otherwise the shop shows, in place of the answer: **"We could not write a correct answer. Please ask again."**
+**R-22 (B-18) Only real prices.** Every dollar amount in an answer is a price in the shop, a correct total or the customer's own limit. The difference between a correct total and that limit is correct too: a PC for $3,198.95 is $8.95 over a limit of $3,190. Otherwise the shop shows, in place of the answer: **"We could not write a correct answer. Please ask again."**
 - "Give me 10% off": it says that it cannot give discounts.
 - In a test copy, the model writes that CPU-0101 costs $150: the customer sees only the text above.
 

@@ -45,6 +45,8 @@ Almost all behaviour comes from Oscar; `demoparts/` is a thin layer of settings,
   - Only `model.py` imports `anthropic`; the model, its prices and its settings stand at its top.
   - What the model may ask the shop is in `questions.py`. That code never gets the page request, so nothing about a customer can be sent (R-25).
   - `builds.py` checks every build that the model suggests and finds the cheapest PC (R-20, R-21). A build that passes ends the message, so the model adds only its one sentence. After three failed tries for one message, the customer reads that we found no build. A build in the conversation keeps the prices it was shown with.
+  - `answers.py` checks every answer of the model, and its sentence under a build: only correct dollar amounts (R-22), and no full PC in plain words that the shop did not check (R-20). It also finds the links on part names (R-24). A wrong answer becomes the R-22 text, without another try. The shop's own texts do not go through this check.
+  - The texts of the fit module and "No reviews yet." reach the customer word for word: `conversation.py` adds them under an answer that leaves them out. Reviews go to the model without the reviewer's name and email (R-25).
   - The button and the link under each build (R-23) need no model: the button posts to `PutBuildView`, which uses today's prices, and the link is an address of the build page. Keep them outside every check whether the assistant is open (R-26).
   - A conversation waits in the `assistant` cache, never in the database. The view is not one transaction, so that SQLite is not locked while the model thinks.
   - `model.py` is the AI model; `models.py` holds the database tables.

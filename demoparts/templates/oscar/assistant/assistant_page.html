@@ -21,11 +21,11 @@
                 {% for turn in turns %}
                     <li{% if forloop.last %} id="latest"{% endif %}>
                         <div class="message"><span class="sr-only">You: </span>{{ turn.message|linebreaksbr }}</div>
-                        <div class="answer"><span class="sr-only">Answer: </span>{{ turn.answer|linebreaksbr }}
+                        <div class="answer"><span class="sr-only">Answer: </span>{% for piece in turn.pieces %}{% if piece.url %}<a href="{{ piece.url }}">{{ piece.text }}</a>{% else %}{{ piece.text|linebreaksbr }}{% endif %}{% endfor %}
                             {% if turn.build %}
                                 <ul class="build">
                                     {% for part in turn.build.parts %}
-                                        <li><span class="kind">{{ part.kind_name|capfirst }}</span> <span class="name">{{ part.name }}</span> <span class="price">{{ part.price|currency }}</span></li>
+                                        <li><span class="kind">{{ part.kind_name|capfirst }}</span> <a class="name" href="{{ part.url }}">{{ part.name }}</a> <span class="price">{{ part.price|currency }}</span></li>
                                     {% endfor %}
                                 </ul>
                                 <p class="build-total">Total: {{ turn.build.total|currency }}</p>
