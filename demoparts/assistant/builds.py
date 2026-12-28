@@ -28,6 +28,7 @@ class ShownPart:
     kind_name: str
     name: str
     price: Decimal
+    url: str  # its page in the shop (R-24)
 
 
 @dataclass(frozen=True)
@@ -58,10 +59,12 @@ class Build:
 
 @dataclass(frozen=True)
 class Result:
-    """One of the three is set."""
+    """One of the first three is set."""
     build: Build | None = None
     text: str = ''  # for the customer, in place of a build
     reasons: tuple = ()  # for the model: why it must try again
+    # The part numbers, if the price is the only reason: its total is correct (R-22).
+    over_limit: tuple = ()
 
 
 def to_dollars(amount):
@@ -100,20 +103,26 @@ def check_suggestion(values):
         return Result(text=CHECK_IS_BROKEN.text)
     reasons += [problem.text for problem in problems]
     total = get_total(chosen)
-    if limit is not None and total > limit:
+    is_over_limit = limit is not None and total > limit
+    if is_over_limit:
         skus = ', '.join(part.sku for part in cheapest)
         reasons.append(
-            f'The total is {to_dollars(total)}, over the limit of '
-            f'{to_dollars(limit)}. The cheapest build costs {to_dollars(lowest)}: '
+            f'The total is {to_dollars(total)}, {to_dollars(total - limit)} over the '
+            f'limit of {to_dollars(limit)}. The cheapest build costs {to_dollars(lowest)}: '
             f'{skus}.')
     reason = values.get('reason')
     if not isinstance(reason, str) or not reason.strip():
         reasons.append('The reason is missing.')
     if reasons:
-        return Result(reasons=tuple(reasons))
+        is_only_price = is_over_limit and len(reasons) == 1
+        return Result(
+            reasons=tuple(reasons),
+            over_limit=tuple(part.sku for part in chosen) if is_only_price else ())
     return Result(build=Build(
         parts=tuple(
-            ShownPart(part.sku, kind, PLACES[kind], part.name, part.price)
+            ShownPart(
+                part.sku, kind, PLACES[kind], part.name, part.price,
+                part.product.get_absolute_url())
             for kind, part in zip(PLACES, chosen)),
         reason=reason.strip()))
 
