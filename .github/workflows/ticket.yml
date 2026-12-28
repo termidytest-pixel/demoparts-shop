@@ -91,7 +91,7 @@ jobs:
       - name: Install the shop
         run: |
           python -m venv .venv
-          .venv/bin/pip install -r requirements.txt
+          .venv/bin/pip install -r requirements.txt -r tools/requirements.txt
 
       # .claude/settings.json asks for a sandbox, and Claude does not start without one.
       # Ubuntu stops bubblewrap from making one, so this switches that off. The computer
