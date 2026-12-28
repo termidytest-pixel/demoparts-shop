@@ -68,6 +68,7 @@ We check a list of 20 questions that the product owner has agreed: 8 builds, 3 s
 - **B-19** Every part it names is a link to the page of that part.
 - **B-20** The outside AI service never gets the customer's name, address, email or cart from us.
 - **B-21** It costs at most 1 dollar per day, and the product owner can switch it off without a new release.
+- **B-22** Nobody sees a review, not the customers and not the assistant, until a person of our staff has approved it. The customer who writes one reads that we check it first.
 
 ### Not in version 1.1
 - Other languages than English
