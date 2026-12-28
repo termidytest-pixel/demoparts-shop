@@ -12,6 +12,7 @@ from oscar.core.loading import get_class
 from demoparts.apps.basket.fit import CHECK_IS_BROKEN, check_products, is_broken
 from demoparts.build.parts import PLACES, build_address, get_parts
 from demoparts.compat import PROCESSOR
+from demoparts.discount.full_set import get_full_set_price
 
 Selector = get_class('partner.strategy', 'Selector')
 
@@ -40,6 +41,14 @@ class Build:
     @property
     def total(self):
         return sum((part.price for part in self.parts), Decimal('0.00'))
+
+    @property
+    def full_set_price(self):
+        """The lower price of these six parts, or None while the offer is off (R-33).
+
+        The build passed the fit check before it was shown, so nothing asks it again.
+        """
+        return get_full_set_price({part.kind: part for part in self.parts}, ())
 
     @property
     def address(self):
