@@ -138,14 +138,15 @@ Each rule names its wish from the business requirements (B-1 to B-22, B-30 to B-
 - Stock 1 and CPU-0103 chosen: MB-0201 has both **"Only 1 left"** and the R-01 text, and can be chosen.
 - Set the stock of MB-0201 to 2 and order the good build: now **"Only 1 left"** is next to it.
 
-**R-33 (B-30, B-31) One build has one price on every page.** Where the shop shows the total of a build, it also shows the lower price when the full set gets it (R-31). The build page, the list of saved builds, the cart, the checkout and the order show the same two amounts for the same parts at the same prices. In the list, **"With 5% off for a full set: ..."** stands next to the total, in the words of the build page. A build that does not get the discount shows only its total, on every page. A placed order keeps the prices of its day.
-*Checked:* build page, the list of saved builds, cart, checkout, the order. Test the order as a guest, without the list, and as a signed-in customer.
+**R-33 (B-30, B-31) One build has one price on every page.** Where the shop shows the total of a build, it also shows the lower price when the full set gets it (R-31). The build page, the list of saved builds, "Help me choose", the cart, the checkout and the order show the same two amounts for the same parts at the same prices. In the list and in "Help me choose", **"With 5% off for a full set: ..."** stands at the total, in the words of the build page. In "Help me choose" the shop writes it, not the assistant, which still promises no discount (R-22). A build that does not get the discount shows only its total, on every page. A placed order keeps the prices of its day.
+*Checked:* build page, the list of saved builds, "Help me choose", cart, checkout, the order. Test the order as a guest, without the list, and as a signed-in customer.
 - One build through all the pages, signed in. Save the good build as "Games". In a test copy, set the price of GPU-0402 to $259.00, then come back to it:
   1. The list: "Games" with **"$982.96"** and **"With 5% off for a full set: $933.81"**.
   2. A click on "Games", the build page: **"Total: $982.96"** and **"With 5% off for a full set: $933.81"**.
   3. **"Put the build in the cart"**, the cart: $982.96 before the discount, **"5% off for a full set"** with **"$49.15"**, and **"$933.81"** to pay.
   4. The last page before "Place order", the confirmation and the order in the account: the same three amounts as in the cart.
   5. Switch the offer off on the staff pages: the list and the build page show only $982.96, without a line about 5%. The placed order still shows **"$933.81"**.
+- "Help me choose" suggests the good build, with GPU-0402 at $259.00 as above: **"Total: $982.96"** and **"With 5% off for a full set: $933.81"**. **"Yes, put it in the cart"**: $933.81 to pay. With the offer off, the page shows only the total.
 
 ## All pages
 

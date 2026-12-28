@@ -10,6 +10,7 @@
 .assistant .build li { display:grid; grid-template-columns:112px 1fr auto; gap:0 12px; padding:7px 0; border-bottom:1px solid #d5ddd6; font-size:15px; }
 .assistant .build .kind, .assistant .soft { color:var(--soft); }
 .assistant .build-total { font-size:20px; font-weight:700; }
+.assistant .full-set { max-width:none; color:var(--ink); }  /* the yellow of build.css is for its dark bar */
 .assistant .put { flex-wrap:wrap; gap:10px 18px; margin-top:12px; }  /* its colours are in build.css */
 .assistant .put p { flex:1 0 100%; max-width:none; }
 .assistant .put a { padding:10px 0; text-decoration:underline; }
