@@ -22,7 +22,7 @@ urlpatterns = [
 
     path('build-your-pc/', BuildView.as_view(), name='build'),
 
-    # Also with DEBUG off: on Render nobody else serves the product pictures.
+    # Also with DEBUG off: on the server nobody else serves the product pictures.
     re_path(r'^media/(?P<path>.*)$', serve, {'document_root': settings.MEDIA_ROOT}),
 
     # Not one transaction, unlike our other pages: SQLite would stay locked for

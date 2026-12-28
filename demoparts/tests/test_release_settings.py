@@ -1,4 +1,4 @@
-"""The settings on Render. Each case reads them in a new Python, as a start does."""
+"""The settings on our server. Each case reads them in a new Python, as a start does."""
 import json
 import os
 import subprocess
@@ -7,7 +7,7 @@ import sys
 from django.conf import settings
 from django.test import SimpleTestCase
 
-HOST = 'demoparts-test.onrender.com'
+HOST = 'demoparts-test.example.com'
 READ = '''
 import json
 from demoparts import settings as s
@@ -21,7 +21,7 @@ class ReleaseSettingsTests(SimpleTestCase):
     def read(self, **environ):
         clean = {
             name: value for name, value in os.environ.items()
-            if not name.startswith('RENDER') and name != 'DJANGO_SECRET_KEY'}
+            if name not in ('DEMOPARTS_HOST', 'DJANGO_SECRET_KEY')}
         return subprocess.run(
             [sys.executable, '-c', READ], cwd=settings.BASE_DIR, env={**clean, **environ},
             capture_output=True, text=True)
@@ -32,9 +32,9 @@ class ReleaseSettingsTests(SimpleTestCase):
         self.assertFalse(found['SESSION_COOKIE_SECURE'])
         self.assertNotIn('whitenoise.middleware.WhiteNoiseMiddleware', found['MIDDLEWARE'])
 
-    def test_render(self):
+    def test_server(self):
         found = json.loads(self.read(
-            RENDER='true', RENDER_EXTERNAL_HOSTNAME=HOST, DJANGO_SECRET_KEY='test').stdout)
+            DEMOPARTS_HOST=HOST, DJANGO_SECRET_KEY='test').stdout)
         self.assertFalse(found['DEBUG'])
         self.assertEqual(found['ALLOWED_HOSTS'], [HOST])
         self.assertEqual(found['CSRF_TRUSTED_ORIGINS'], [f'https://{HOST}'])
@@ -46,15 +46,15 @@ class ReleaseSettingsTests(SimpleTestCase):
         # Printed emails would put personal data into the logs.
         self.assertIn('dummy', found['EMAIL_BACKEND'])
 
-    def test_render_without_a_key_does_not_start(self):
-        answer = self.read(RENDER='true', RENDER_EXTERNAL_HOSTNAME=HOST)
+    def test_server_without_a_key_does_not_start(self):
+        answer = self.read(DEMOPARTS_HOST=HOST)
         self.assertNotEqual(answer.returncode, 0)
         self.assertIn('DJANGO_SECRET_KEY is missing', answer.stderr)
 
-    def test_build_runs_only_on_render(self):
+    def test_build_runs_only_on_the_server(self):
         # In an empty PATH, so that nothing could be deleted even if it did run.
         answer = subprocess.run(
             ['/bin/bash', settings.BASE_DIR / 'build.sh'], env={'PATH': ''},
             capture_output=True, text=True)
         self.assertEqual(answer.returncode, 1)
-        self.assertIn('only on Render', answer.stderr)
+        self.assertIn('only on the server', answer.stderr)

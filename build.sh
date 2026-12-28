@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# The build on Render (render.yaml): installs the shop and makes its database, with the
+# The build on our server (docs/release.md): installs the shop and makes its database, with the
 # catalogue in it. Every build starts from nothing.
 set -o errexit -o nounset -o pipefail
 
-if [ "${RENDER:-}" != "true" ]; then
-    echo "build.sh deletes the database, so it runs only on Render." >&2
+if [ -z "${DEMOPARTS_HOST:-}" ]; then
+    echo "build.sh deletes the database, so it runs only on the server." >&2
     exit 1
 fi
 

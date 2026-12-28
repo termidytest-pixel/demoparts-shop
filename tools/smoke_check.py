@@ -1,6 +1,6 @@
 """Is the shop at this address good or bad? The five signs of docs/release.md.
 
-    python tools/smoke_check.py https://demoparts-staging.onrender.com
+    python tools/smoke_check.py https://ADDRESS-OF-STAGING
 
 It uses the shop as a customer does, with cookies and the real forms, once as a guest
 and once signed in. It places two test orders and makes one account.
@@ -250,8 +250,8 @@ def check_misfit(browser):
         raise Bad(MISFIT_ORDERED, f'"Place order" ends at {page.path}')
 
 
-def wait_until_awake(shop, seconds):
-    """A free service sleeps, and Render answers for it until it is up again."""
+def wait_for_shop(shop, seconds):
+    """While a version starts, CloudFront answers for it with an error page."""
     end = time.monotonic() + seconds
     while True:
         no_answer = None
@@ -303,14 +303,14 @@ def shop_address(text):
 def main(arguments=None):
     parser = argparse.ArgumentParser(
         description='Is the shop at this address good or bad? See docs/release.md.')
-    parser.add_argument('address', type=shop_address, help='for example https://...onrender.com')
+    parser.add_argument('address', type=shop_address, help='for example https://....cloudfront.net')
     parser.add_argument(
         '--wait', type=int, default=180, metavar='SECONDS',
-        help='how long a sleeping shop may take to wake up (180)')
+        help='how long the shop may take to answer (180)')
     options = parser.parse_args(arguments)
 
     try:
-        wait_until_awake(options.address, options.wait)
+        wait_for_shop(options.address, options.wait)
         problems = check(options.address)
     except CannotCheck as error:
         print(f'CANNOT CHECK: {error}', file=sys.stderr)

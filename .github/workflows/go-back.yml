@@ -1,0 +1,41 @@
+# The way back. It asks nobody: whoever sees one of the five signs of docs/release.md starts it.
+# Nothing is built. The server still has the last versions and starts the one before.
+name: Go back or switch off
+
+on:
+  workflow_dispatch:
+    inputs:
+      copy:
+        description: Which copy
+        required: true
+        type: choice
+        options: [public, staging]
+      action:
+        description: back = the version before, off = close the shop, on = open it again
+        required: true
+        type: choice
+        options: [back, "off", "on", status]
+
+permissions:
+  contents: read
+  id-token: write
+
+# No concurrency group: it must not wait for a release that is running.
+
+jobs:
+  go-back:
+    name: ${{ inputs.action }} (${{ inputs.copy }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Do it
+        env:
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          AWS_ROLE: ${{ secrets.AWS_MAIN_ROLE }}
+          AWS_SERVER: ${{ secrets.AWS_SERVER }}
+          COPY: ${{ inputs.copy }}
+          ACTION: ${{ inputs.action }}
+        run: bash tools/run_on_server.sh demoparts-switch "Copy=$COPY" "Action=$ACTION"

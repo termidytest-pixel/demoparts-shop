@@ -1,0 +1,44 @@
+# Staging updates itself: every new commit in main goes there.
+# By hand it takes any commit of main, for example an older one to look for a mistake.
+name: Staging
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: The full commit (empty = the newest one)
+        type: string
+
+permissions:
+  contents: read
+  id-token: write # GitHub shows AWS who we are; there is no stored key
+
+concurrency:
+  group: staging
+  cancel-in-progress: false
+
+jobs:
+  staging:
+    name: Staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # This role can change staging, and take either copy back or off. It cannot put a version on the public shop.
+      - name: Put it on staging
+        env:
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          AWS_ROLE: ${{ secrets.AWS_MAIN_ROLE }}
+          AWS_SERVER: ${{ secrets.AWS_SERVER }}
+          COMMIT: ${{ inputs.commit || github.sha }}
+        run: bash tools/run_on_server.sh demoparts-staging "Commit=$COMMIT"
+      - name: What now
+        env:
+          STAGING_URL: ${{ vars.STAGING_URL }}
+        run: |
+          echo "Staging is ready: $STAGING_URL"
+          echo "Now a person checks it: python tools/smoke_check.py $STAGING_URL"

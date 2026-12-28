@@ -37,6 +37,7 @@ We check both numbers before we open, on a list of builds whose right answers th
 **Shop**
 - **B-11** The customer pays in cash when the parcel arrives. There is no other way to pay.
 - **B-12** Every page says that this is a demo shop and nothing is sold.
+- **B-33** The search also finds parts by their kind and by their socket or memory type, such as "motherboard" or "AM5".
 
 ## Not in version 1.0
 - Any other fit check, such as the power supply size against the case
@@ -46,7 +47,6 @@ We check both numbers before we open, on a list of builds whose right answers th
 - Selling drives and coolers
 - Card or online payment
 - A new look for the rest of the shop
-- Search by the kind of part or by its data, such as "motherboard" or "AM5": the menu has the categories
 - Parts of a cancelled order that go back to the stock
 - Real emails to customers
 

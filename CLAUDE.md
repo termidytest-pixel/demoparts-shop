@@ -82,10 +82,11 @@ The label `claude` on an issue starts `.github/workflows/ticket.yml`: Claude wri
 
 ## Release
 
-Two free services on Render, in `render.yaml`: staging follows `main`, the public shop is deployed only by a person. `docs/release.md` says what a bad release is, who rolls back and how; `docs/release-notes.md` is for customers.
+Two copies on one server at AWS, released by GitHub Actions: `staging.yml` puts every commit of `main` on staging, `public-shop.yml` is started by a person and waits for a yes, `go-back.yml` rolls back or switches off. `docs/release.md` says what a bad release is, who rolls back and how; `docs/release-notes.md` is for customers.
 
-- `build.sh` makes the database, the index and the static files from nothing in every build, and deletes the old ones first. It refuses to run outside Render; do not go around that.
-- Render's free level has no disk: what is written after the deploy is lost at the next sleep. `/accounts/login/` is the health check because it is light; a slow one makes Render restart the shop.
+- `build.sh` makes the database, the index and the static files from nothing in every build, and deletes the old ones first. It refuses to run without `DEMOPARTS_HOST`, which only the server sets; do not go around that.
+- Each version has its own folder with its own database, so accounts, carts and orders do not move to the next version. The server asks `/accounts/login/` before it puts a version live, because that page is light.
+- `tools/run_on_server.sh` starts one of three fixed commands on the server. The logs are public: print no account number, role or server address there. `public-shop.yml` runs only by hand; never give it a `push`.
 
 ## Architecture
 
@@ -108,9 +109,9 @@ Almost all behaviour comes from Oscar; `demoparts/` is a thin layer of settings,
   - The key comes from the environment variable `DEMOPARTS_ANTHROPIC_API_KEY` (Django does not read `.env`). Without it the page says "not available". Tests use a false `ask_model` or a false network, never the real service.
   - The 20 questions measure the goal of version 1.1: at least 18 right, and no build that does not fit, total over the limit, wrong price or promised discount. The list, agreed by the product owner, is in `twenty_questions.py`. `ask_questions` asks them in a copy of the shop in memory, so the shop's $1.00 per day and its switch stay untouched. Run it after a change of the model, its settings, `INSTRUCTIONS` or the questions to the shop. If a test says that the known answers are no longer true after a change of `data/parts.csv`, ask the product owner for a new answer.
 - **Reviews**: `demoparts/reviews/`. A review waits until staff approve it (R-29). `OSCAR_MODERATE_REVIEWS` alone is not enough: Oscar's page of one review and its votes do not look at the status, so our views do. It is not a fork, because Oscar looks for these views through its catalogue app; `ReviewsConfig` puts them in, and the models and migrations stay Oscar's. Show reviews only through `ProductReview.objects.approved()`. `demoparts/migrations/` has no tables: its one migration put the reviews from before R-29 back to waiting. After it, run `python manage.py update_index`, because the index keeps the stars.
-- **Settings**: `settings.py` star-imports `oscar.defaults` at the top, and the `OSCAR_*` values at the bottom override it. Many effective settings (e.g. `HAYSTACK_SIGNAL_PROCESSOR`) are therefore only visible in Oscar's `defaults.py`.
-- **On Render**: Render sets `RENDER`, and that turns `DEBUG` off and switches on the block at the end of `settings.py` (host, secure cookies, WhiteNoise, no emails, errors in the log). Everywhere else `DEBUG` is on.
-- **Secret key**: it comes from `DJANGO_SECRET_KEY` in the environment, through `demoparts/secret_key.py`; Django does not open `.env` itself. Without it, every start gets a new random key while `DEBUG` is on (tests, Checks and Claude's sandbox work, but a restart of `runserver` signs everybody out), and with `DEBUG` off Django does not start. Render makes a key for each of the two services.
+- **Settings**: `settings.py` star-imports `oscar.defaults` at the top, and the `OSCAR_*` values at the bottom override it. Many effective settings (e.g. `OSCAR_PRODUCTS_PER_PAGE`) are therefore only visible in Oscar's `defaults.py`.
+- **On the server**: it sets `DEMOPARTS_HOST`, and that turns `DEBUG` off and switches on the block at the end of `settings.py` (host, secure cookies, WhiteNoise, no emails, errors in the log). Everywhere else `DEBUG` is on.
+- **Secret key**: it comes from `DJANGO_SECRET_KEY` in the environment, through `demoparts/secret_key.py`; Django does not open `.env` itself. Without it, every start gets a new random key while `DEBUG` is on (tests, Checks and Claude's sandbox work, but a restart of `runserver` signs everybody out), and with `DEBUG` off Django does not start. The server has a key for each of the two copies.
 - **Templates**: files under `demoparts/templates/oscar/` shadow Oscar's templates of the same path, because `demoparts` comes before the Oscar apps in `INSTALLED_APPS`. They extend the template they shadow (`{% extends "oscar/base.html" %}` inside `oscar/base.html`) and override single blocks rather than copying the whole file. Templates for forked apps go here too: the forked app comes after `oscar.config.Shop` in `INSTALLED_APPS`, so Oscar's version would win over a template inside it.
 - **Models**: get Oscar models through `oscar.core.loading.get_model`, not direct imports, as `import_parts` does.
 
@@ -119,7 +120,7 @@ Almost all behaviour comes from Oscar; `demoparts/` is a thin layer of settings,
 `data/parts.csv` is the source of the catalogue. `import_parts` matches products by SKU (stored as `Product.upc` and `StockRecord.partner_sku`), so it can be re-run:
 
 - Titles, attributes and prices are overwritten from the CSV, so edits to them in the dashboard are lost. Stock is set only on creation, to preserve sales.
-- A list with a gap in a value that the fit checks compare (`COMPARED_VALUES` in `demoparts/compat/`) is refused before anything is saved, so the build on Render fails (R-05). `test_import.py` also imports the list that `build.sh` names; keep its `import_parts` line plain.
+- A list with a gap in a value that the fit checks compare (`COMPARED_VALUES` in `demoparts/compat/`) is refused before anything is saved, so the build on the server fails (R-05). `test_import.py` also imports the list that `build.sh` names; keep its `import_parts` line plain.
 - Parts removed from the CSV are not deleted from the shop.
 - Product classes (the kinds) are found by `slug`, never by name, because the fit module knows them by slug. A name that staff changed stays after an import.
 - Menu categories are found by `code` (the same word as the kind's slug, not on the staff form), so the name staff gave them stays too. The import only warns about a second category that an older import made; it never deletes one.
@@ -130,7 +131,8 @@ Almost all behaviour comes from Oscar; `demoparts/` is a thin layer of settings,
 
 Catalogue and category pages are served from the Whoosh index, not directly from the database, so a stale index shows up as missing products or wrong listings.
 
-- Haystack reindexes a product when the `Product` itself is saved. Saving only a `StockRecord` or `ProductCategory` does not update the index.
+- The search page looks for words in one text per product, `demoparts/templates/oscar/search/indexes/product/item_text.txt` (R-28). After a change to that file, run `update_index`.
+- Haystack reindexes a product when the `Product` itself is saved, and `CategorySignalProcessor` in `search_backend.py` reindexes the products of a `Category` that is saved. Saving only a `StockRecord` or `ProductCategory` does not update the index.
 - `import_parts` saves each product before its category and stock record, so the automatic reindexing sees incomplete data. The command therefore runs `update_index` once the import transaction has committed; keep that step last.
 - `search_backend.py` replaces Haystack's Whoosh paging, which repeats and drops products when the last page is short. Keep `PagedWhooshEngine` as the engine.
 - Search facets are deliberately disabled (`OSCAR_SEARCH_FACETS`) because Whoosh splits their values into word stems.
