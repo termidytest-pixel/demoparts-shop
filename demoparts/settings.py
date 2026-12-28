@@ -55,7 +55,7 @@ INSTALLED_APPS = [
     'oscar.apps.address.apps.AddressConfig',
     'oscar.apps.shipping.apps.ShippingConfig',
     'oscar.apps.catalogue.apps.CatalogueConfig',
-    'oscar.apps.catalogue.reviews.apps.CatalogueReviewsConfig',
+    'demoparts.reviews.apps.ReviewsConfig',
     'oscar.apps.communication.apps.CommunicationConfig',
     'oscar.apps.partner.apps.PartnerConfig',
     'demoparts.apps.basket.apps.BasketConfig',
@@ -230,6 +230,9 @@ EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 OSCAR_SHOP_NAME = 'DemoParts'
 OSCAR_DEFAULT_CURRENCY = 'USD'
 OSCAR_ALLOW_ANON_CHECKOUT = True
+
+# Every new review waits until our staff approve it (R-29).
+OSCAR_MODERATE_REVIEWS = True
 
 OSCAR_INITIAL_ORDER_STATUS = 'Pending'
 OSCAR_INITIAL_LINE_STATUS = 'Pending'
