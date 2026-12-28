@@ -55,6 +55,7 @@
 .build-page .price { font-variant-numeric:tabular-nums; white-space:nowrap; }
 
 .build-page #parts { display:none; }
+.build-page .fit-count { margin:-8px 0 14px; font-weight:600; }  /* closer to the heading than to the parts */
 .build-page .parts { display:grid; gap:10px; }
 .build-page .part { background:#fff; border:2px solid transparent; border-radius:12px; padding:13px 16px; display:grid; grid-template-columns:1fr auto; gap:2px 16px; }
 .build-page .part:hover { border-color:#9fb8ad; }

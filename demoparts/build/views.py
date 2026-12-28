@@ -1,4 +1,4 @@
-"""The build page (R-06 to R-09, R-15 to R-17, R-31): one PC, put together from six kinds of parts.
+"""The build page (R-06 to R-09, R-15 to R-17, R-31, R-40): one PC, put together from six kinds of parts.
 
 The build lives only in the address: one parameter for each place, with the
 part number as its value. Every choice is a link to a new address.
@@ -88,6 +88,11 @@ class BuildView(TemplateView):
         if is_broken(fit_problems):
             reasons = {}  # its text shows once, in place of all the others (R-17)
 
+        # None means no line: nothing to compare with, or a broken check (R-40).
+        fit_count = None
+        if others and not is_broken(fit_problems):
+            fit_count = sum(not problems for problems in reasons.values())
+
         # Missing data (R-05) does not mark a part as wrong.
         wrong_kinds = {
             part.kind for problem in fit_problems if problem.stops_order
@@ -105,6 +110,7 @@ class BuildView(TemplateView):
             # The names that the drawing uses; a template cannot read 'power-supply'.
             drawing={kind.replace('-', '_'): place for kind, place in places.items()},
             open_place=places[open_kind],
+            fit_count=fit_count,
             choices=[
                 {
                     'part': part,

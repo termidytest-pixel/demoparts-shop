@@ -741,3 +741,59 @@ class BuildPageTests(ShopTestCase):
             self.open('motherboard')
             self.assert_only_r17()
         self.assertEqual(self.listed()['MB-0201'], (None, 'Sold out', []))
+
+    def assert_fit_line(self, text):
+        """Between the heading of the open place and its parts is only this text."""
+        html = self.page.content.decode()
+        [between] = re.findall(
+            r'<span id="parts"></span>\s*<h2>[^<]*</h2>(.*?)<ul class="parts">', html, re.S)
+        self.assertEqual(re.sub(r'<[^>]*>', '', between).strip(), text)
+        self.assertEqual(html.count('Fit your build'), 1 if text else 0)
+
+    def test_r40_no_line_without_a_part_in_another_place(self):
+        self.assert_fit_line('')
+        self.choose('MB-0201')
+        self.open('motherboard')
+        self.assert_fit_line('')
+        self.go(reverse('build'))
+        self.choose('CPU-0101')
+        self.open('processor')
+        self.assert_fit_line('')
+
+    def test_r40_line_says_how_many_motherboards_fit(self):
+        self.choose('CPU-0101')
+        self.open('motherboard')
+        self.assert_fit_line('Fit your build: 3 of 6.')
+
+    def test_r40_sold_out_part_counts(self):
+        self.sell_out('MB-0201')
+        self.choose('CPU-0101')
+        self.open('motherboard')
+        self.assertEqual(self.listed()['MB-0201'], (None, 'Sold out', []))
+        self.assert_fit_line('Fit your build: 3 of 6.')
+
+    def test_r40_part_we_cannot_check_does_not_count(self):
+        self.choose('GPU-0401')
+        self.open('case')
+        self.assert_fit_line('Fit your build: 3 of 5.')
+        self.clear_value('CASE-0503', 'max_gpu_length_mm')
+        self.open('case')
+        self.assert_fit_line('Fit your build: 2 of 5.')
+
+    def test_r40_no_line_when_the_check_is_broken(self):
+        def break_on_mb_0204(parts):
+            if any(part.name == name for part in parts):
+                raise RuntimeError('broken on purpose')
+            return check_build(parts)
+
+        name = Product.objects.get(upc='MB-0204').get_title()
+        self.choose('CPU-0101')
+        with self.broken_check():
+            self.open('motherboard')
+            self.assert_only_r17()
+            self.assert_fit_line('')
+        self.open('processor')
+        with self.broken_check(side_effect=break_on_mb_0204):
+            self.open('motherboard')
+            self.assert_only_r17()
+            self.assert_fit_line('')
