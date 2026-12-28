@@ -1,6 +1,6 @@
 # DemoParts 1.0 and 1.1: how the shop must behave
 
-Each rule names its wish from the business requirements (B-1 to B-21).
+Each rule names its wish from the business requirements (B-1 to B-22).
 
 - Parts are given by part number. **Text in bold quotes is exactly what the customer reads.**
 - "No warning" means that the page shows none of the texts of R-01 to R-05, R-12, R-17 and R-27. On the build page this is about the chosen parts; the lists can still show texts next to other parts (R-07).
@@ -151,6 +151,12 @@ This is version 1.1. The assistant's own words change each time, so we check the
 **R-26 (B-21) The daily limit and the switch.** The limit is $1.00 per day, from midnight UTC. A request that could pass it is not sent. The switch is on the staff pages and works from the next message; when it is off, the menu link is gone. When the limit is reached, the switch is off or the AI service does not answer in time, the page shows in place of the field: **"The assistant is not available right now. You can choose the parts yourself: Build your PC."** The last three words are a link. A build already shown can still go in the cart.
 *Checked:* also the staff pages and the menu.
 - Test all three cases. In each, the text shows, and the build from before still goes in the cart.
+
+**R-29 (B-22) A review waits until our staff approve it.** This is for every review, from a guest or a signed-in customer. After sending it, the customer reads: **"Thank you for your review. We check every review before it goes online."** Until a person of our staff approves it on the staff pages, it is on no page of the shop, also not at its own address, and it does not count in the number of reviews or the stars. The assistant does not get it and does not count it. A rejected review stays hidden in the same way.
+*Checked:* also the page of the part, its list of reviews, the address of the review and the staff pages. Test it as a guest and as a signed-in customer.
+- CASE-0502 has no reviews. A customer sends one with 1 star: they read the text above, and the page of CASE-0502 shows no review and no stars from it. The address of the review gives the "not found" page. "What do buyers say about CASE-0502?": **"No reviews yet."**
+- Staff approve this review: it is on the page of CASE-0502, and the assistant says that there is one review and what it says. Staff reject it instead: everything stays as in the first example.
+- A guest sends ten reviews with 1 star for CASE-0502 in one minute: the shop and the assistant still show none of them.
 
 ## Integrations
 
