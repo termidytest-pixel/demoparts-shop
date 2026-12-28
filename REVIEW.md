@@ -10,6 +10,7 @@ Report only what the diff shows. Name the file, the line and what goes wrong for
 - **Stale or wrong lists.** `import_parts` saves something after `update_index`, or a change to search or paging can repeat or drop parts. No test covers this.
 - **Untrue text.** A page, or an Oscar block that our template keeps, promises what the shop does not do: an email, a card payment.
 - **Weaker test.** A helper or constant in `demoparts/tests/` now checks less. The hook locks only the `test_*` functions and their classes.
+- **False example.** A new example in `docs/fsd.md` says something about a part that `data/parts.csv` does not say. Compare every part number.
 - **No rule.** The customer sees new behaviour that no rule in `docs/fsd.md` asks for, or a new rule there names no wish (B-…).
 
 ## Nit (at most three in one review)
