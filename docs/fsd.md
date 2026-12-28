@@ -1,6 +1,6 @@
 # DemoParts 1.0: how the shop must behave
 
-Each rule names its wish from the business requirements (B-1 to B-13).
+Each rule names its wish from the business requirements (B-1 to B-13, B-40).
 
 - Parts are given by part number. **Text in bold quotes is exactly what the customer reads.**
 - "No warning" means that the page shows none of the texts of R-01 to R-05, R-12, R-17 and R-27. On the build page this is about the chosen parts; the lists can still show texts next to other parts (R-07).
@@ -61,6 +61,11 @@ Each rule names its wish from the business requirements (B-1 to B-13).
 **R-08 (B-4) The page says what is missing.** Missing parts are named in the order of R-06; with all six chosen, that line is gone. The line about drives and coolers always stays.
 *Checked:* build page. The cart and the checkout say nothing about missing parts.
 - CPU-0101 + MB-0201 + RAM-0301: **"Still missing: graphics card, case, power supply."** and **"We do not sell drives and coolers."** These three parts can be ordered.
+
+**R-40 (B-40) The list says how many of its parts fit.** Above the parts of the open place stands **"Fit your build: (number) of (all)."** The second number is every part in the list, also the sold-out ones. The first number is how many of them have none of the texts of R-01 to R-05 and R-27 next to them: a part that we cannot check does not count as one that fits. The line is there only when a part is chosen in another place.
+*Checked:* build page.
+- No part is chosen, or only MB-0201 with the motherboards open: no such line.
+- CPU-0101 is chosen and the motherboards are open: **"Fit your build: 3 of 6."** Open the processors instead, with only CPU-0101 chosen: no such line.
 
 **R-15 (B-5) The page looks like the chosen mockup.** The product owner chose the open case: `docs/mockups/build-page.html`. The page title is **"Build your PC"**. On a laptop the texts of R-01 to R-04 and R-27 stand in the drawing, at the parts that do not fit; on a phone they stand above the drawing. The text of R-05 stands in the same places, in a calmer colour than red: it does not stop the customer. The mockup does not show the texts of R-05 and R-27. Two sizes are compared, a laptop (1280 pixels wide) and a phone (390 pixels wide): the same blocks in the same places, the same colours and fonts. Small differences in spacing are fine. Texts and prices come from these rules, not from the mockup.
 *Checked:* build page.
