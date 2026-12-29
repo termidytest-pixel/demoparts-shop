@@ -5,7 +5,7 @@
 **Who buys:** the first-time builder. They buy a PC for themselves and are not sure which parts fit together.
 
 ## Goal
-We check both numbers before we open, on a list of builds whose right answers the product owner has agreed:
+We check both numbers before we open, on a list of builds whose right answers the product owner has agreed. The agreed builds are the examples of R-01 to R-04 in `docs/fsd.md`:
 
 - **0** orders go through with parts that do not fit.
 - **0** good builds are stopped. A false warning costs us a customer too.
@@ -28,9 +28,9 @@ We check both numbers before we open, on a list of builds whose right answers th
 **Warn and stop**
 - **B-6** The build page and the cart show at once what does not fit and why, in plain words with the numbers next to them.
 - **B-7** If data for a check is missing, the build page and the cart say "we cannot check this". The customer can still order.
-- **B-8** The cart is never blocked. It speaks only about the fit, not about missing parts.
+- **B-8** The cart is never blocked. It speaks only about the fit and about a second part of the same kind, not about missing parts.
 - **B-9** Nobody checks out with parts that do not fit. The customer sees which parts and why.
-- **B-10** One cart is one PC, and everything in it is checked, wherever it was added. A second motherboard needs a second order.
+- **B-10** One cart is one PC: one part of each of the six kinds. If there is a second part of a kind, the cart says it at once and the checkout stops the order; that part needs a second order. Everything in the cart is checked, wherever it was added.
 
 **Shop**
 - **B-11** The customer pays in cash when the parcel arrives. There is no other way to pay.
