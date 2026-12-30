@@ -5,21 +5,26 @@ on:
 permissions:
   contents: read
 jobs:
-  api:
+  run:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: action-version-in-project, version: 2.1.345, dir: . }
+          - { name: action-version-outside, version: 2.1.345, dir: /tmp }
+          - { name: newer-in-project, version: 2.1.358, dir: . }
+          - { name: no-settings-files, version: 2.1.345, dir: ., extra: "--setting-sources user" }
     env:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     steps:
-      - name: The API answers
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: { persist-credentials: false }
+      - run: curl -fsSL https://claude.ai/install.sh | bash -s -- ${{ matrix.version }} > /dev/null
+      - name: Ask for one word
         run: |
-          python3 - <<'P'
-          import os, json, urllib.request, urllib.error
-          k = os.environ['ANTHROPIC_API_KEY']
-          print('length', len(k), 'spaces', k != k.strip())
-          for m in ('claude-haiku-5-5', 'claude-opus-5-6'):
-              r = urllib.request.Request('https://api.anthropic.com/v1/messages', data=json.dumps({'model': m, 'max_tokens': 16, 'messages': [{'role': 'user', 'content': 'hi'}]}).encode(), headers={'x-api-key': k.strip(), 'anthropic-version': '2023-06-01', 'content-type': 'application/json'})
-              try: print(m, urllib.request.urlopen(r, timeout=30).status)
-              except urllib.error.HTTPError as e:
-                  d = json.loads(e.read())['error']; print(m, e.code, d.get('type'), d.get('message', '')[:160])
-          P
+          mkdir -p "$RUNNER_TEMP/review"; cd ${{ matrix.dir }}
+          ~/.local/bin/claude -p "Answer with the word ok." --model claude-opus-5-6 --max-turns 3 --permission-mode dontAsk --tools "Read,Grep,Glob" --allowedTools "mcp__github_inline_comment__create_inline_comment" --strict-mcp-config --add-dir "$RUNNER_TEMP/review" ${{ matrix.extra }} --settings '{"sandbox":{"enabled":false,"failIfUnavailable":false},"permissions":{"deny":["Read(//proc/**)","Read(./.git/**)"]}}' --output-format json < /dev/null > /tmp/out.json 2> /tmp/err.txt || true
+          python3 -c "import json;d=json.load(open('/tmp/out.json'));d=d[-1] if isinstance(d,list) else d;print('ANSWER ${{ matrix.name }}:',d.get('is_error'),d.get('duration_ms'),str(d.get('result'))[:300])" || head -c 300 /tmp/out.json
+          echo "STDERR ${{ matrix.name }}: $(head -c 300 /tmp/err.txt | tr '\n' ' ')"
