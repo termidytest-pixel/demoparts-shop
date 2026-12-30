@@ -3,7 +3,7 @@ name: Checks
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, release-1.0]
     # "edited" is a new title. The tests run again with it, because the newest run
     # replaces the older one: a run without tests would hide red tests.
     types: [opened, synchronize, reopened, edited]
