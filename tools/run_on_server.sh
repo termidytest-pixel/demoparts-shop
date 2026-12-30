@@ -16,15 +16,27 @@ for _ in $(seq 30); do
   grep -q InvalidInstanceId send.err || break
   sleep 10
 done
-if [ -z "$ID" ]; then cat send.err >&2; exit 1; fi
+# The full message of AWS names our role, and this log is public: print only the code of the error.
+code() { grep -oE '\([A-Za-z]+\)' "$1" | head -n 1 || true; }
+if [ -z "$ID" ]; then echo "AWS did not take the command: $(code send.err)" >&2; exit 1; fi
 
-STATUS=Pending
+answer() { aws ssm get-command-invocation --command-id "$ID" --instance-id "$AWS_SERVER" --query "$1" --output text 2>answer.err; }
+FAILED=0
 while :; do
   sleep 2
-  STATUS="$(aws ssm get-command-invocation --command-id "$ID" --instance-id "$AWS_SERVER" --query Status --output text 2>/dev/null || echo Pending)"
-  case "$STATUS" in Pending|InProgress|Delayed) ;; *) break ;; esac
+  if STATUS="$(answer Status)"; then
+    FAILED=0
+    case "$STATUS" in Pending|InProgress|Delayed) ;; *) break ;; esac
+  else
+    # Just after the start AWS does not know the command yet. Ten failures in a row are something else.
+    FAILED=$((FAILED + 1))
+    if [ "$FAILED" -ge 10 ]; then
+      echo "The command was sent, but we cannot read its answer: $(code answer.err)" >&2
+      echo "Look with the action status before you start anything again: it may have worked." >&2
+      exit 1
+    fi
+  fi
 done
-answer() { aws ssm get-command-invocation --command-id "$ID" --instance-id "$AWS_SERVER" --query "$1" --output text; }
 answer StandardOutputContent
 answer StandardErrorContent >&2
 echo "The command ended: $STATUS"
