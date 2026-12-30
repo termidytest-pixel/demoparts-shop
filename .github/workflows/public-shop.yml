@@ -1,0 +1,51 @@
+# The public shop changes only when a person starts this, names the commit that we checked on staging, and says yes.
+# The yes is in GitHub: Settings > Environments > public > Required reviewers.
+name: Public shop
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: The full commit that is GOOD on staging
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: public
+  cancel-in-progress: false
+
+jobs:
+  public:
+    name: Public shop
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # AWS gives the role for the public shop only to a job in this environment, and GitHub starts such a job only
+    # after a reviewer's yes.
+    environment:
+      name: public
+      url: ${{ vars.PUBLIC_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ secrets.AWS_PUBLIC_ROLE }}
+          aws-region: ${{ vars.AWS_REGION }}
+          mask-aws-account-id: true
+      - name: Put it on the public shop
+        env:
+          AWS_SERVER: ${{ secrets.AWS_SERVER }}
+          COMMIT: ${{ inputs.commit }}
+        run: bash tools/run_on_server.sh demoparts-public "Commit=$COMMIT"
+      - name: What now
+        env:
+          PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+        run: |
+          echo "The public shop is live: $PUBLIC_URL"
+          echo "Now a person checks it: python tools/smoke_check.py $PUBLIC_URL"
+          echo "BAD? Actions > Go back or switch off."

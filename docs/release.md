@@ -1,9 +1,11 @@
 # Release
 
-Two copies of the shop run on Render, described in `render.yaml`:
+Two copies of the shop run on one server at AWS, each with its own address, its own database and its own secret key:
 
-- **staging** (`demoparts-staging`) updates itself from `main`;
-- **the public shop** (`demoparts`) changes only when a person deploys it.
+- **staging** updates itself: every new commit in `main` goes there (`.github/workflows/staging.yml`);
+- **the public shop** changes only when a person starts it and says yes (`.github/workflows/public-shop.yml`).
+
+The addresses are in **Settings > Secrets and variables > Actions > Variables**: `STAGING_URL` and `PUBLIC_URL`.
 
 ## What we call a bad release
 
@@ -15,33 +17,34 @@ Two copies of the shop run on Render, described in `render.yaml`:
 
 **One of them is enough.**
 
-A shop that nobody opened for 15 minutes is asleep. The first page then takes about a minute, and Render shows its own waiting page. That is not a bad release.
-
 ## Who stops it
 
-**Whoever sees it, the developer or the tester, rolls back without asking anybody.** Both need a login to our Render workspace that can deploy. First roll back, then look for the reason.
+**Whoever sees it, the developer or the tester, rolls back without asking anybody.** Both need write access to this repository, and no login at AWS. First roll back, then look for the reason.
 
 ## How to roll back
 
-On [dashboard.render.com](https://dashboard.render.com) open the service, then its **Deploys** page.
+On GitHub open **Actions > Go back or switch off > Run workflow**.
 
-1. Next to the last good deploy, click **Rollback**, then **Rollback to this deploy**.
-2. **No such button?** Render keeps a free build for only 7 days. Click **Manual Deploy > Deploy a specific commit**, choose the last good commit and click **Deploy Commit**. This builds it again, so it takes longer.
-3. **No good release yet**, because the first one is bad? Suspend the public service on its **Settings** page. Also without asking. Render's pages do not describe this button, so find it before the first release.
+1. Copy **public**, action **back**. The server starts the version before again. Nothing is built, and nobody has to say yes.
+2. **Still bad?** Start **back** once more: it goes one version further. The server keeps the last five versions of each copy.
+3. **No good version yet**, because the first one is bad? Action **off** closes the shop. Also without asking. Visitors then see an error page. **on** opens it again.
 
 Then:
 
-- Run the smoke check again (below). Still bad: go one release further back, or suspend the service.
-- Write in the ticket which sign you saw, on which page, and which commit is live now.
-- Was it staging? Both ways back switch its automatic updates off. After the repair, set **Settings > Auto-Deploy** to **On Commit** again.
+- Run the smoke check again (below). Still bad: go one version further back, or switch the shop off.
+- Write in the ticket which sign you saw, on which page, and which commit is live now. The run says the commit; the action **status** says it too.
+- The bad commit is still in `main`. The public shop stays on the old version, but staging takes every new commit.
 
 ## How to release
 
-1. The change is in `main`, and staging has deployed it. Note the commit on the **Deploys** page of staging.
+1. The change is in `main`, and the run **Staging** is green. Copy its full commit.
 2. `python tools/smoke_check.py https://ADDRESS-OF-STAGING` says **GOOD**. Look at the build page and the cart yourself too: the check does not see the design.
-3. A person says yes, opens the public service and clicks **Manual Deploy > Deploy a specific commit** with **the same commit**. Never "Deploy latest commit": it can be newer than the one we checked.
-4. `python tools/smoke_check.py https://ADDRESS-OF-THE-PUBLIC-SHOP` says **GOOD**. If not, roll back.
-5. Add the release to `docs/release-notes.md`.
+3. A person opens **Actions > Public shop > Run workflow** and gives **the same commit**, all 40 characters. The newest commit can be newer than the one we checked.
+4. GitHub waits: **Review deployments**, tick **public**, **Approve and deploy**. This is the yes.
+5. `python tools/smoke_check.py https://ADDRESS-OF-THE-PUBLIC-SHOP` says **GOOD**. If not, roll back.
+6. Add the release to `docs/release-notes.md`.
+
+The server takes only commits of `main`. It starts a new version next to the old one first; a version that does not answer never goes live.
 
 ### The smoke check
 
@@ -53,19 +56,17 @@ It needs only Python and answers with the five signs above.
 | BAD, with the number of the sign and the page | 1 | Roll back |
 | CANNOT CHECK | 2 | It is not a yes. Look at the address, your connection and the shop in a browser; if you see one of the five signs, roll back |
 
-Every run places two test orders and makes one account with an invented `@example.com` address. They disappear when the shop sleeps.
+Every run places two test orders and makes one account with an invented `@example.com` address. They stay until the next version.
 
-## The first time
+## What guards the public shop
 
-1. On Render: **New > Blueprint**, choose the repository. This makes both services and their secret keys, and also deploys the public shop for the first time. Tell nobody its address yet.
-2. In the Blueprint: **Settings > Auto Sync > No**. Otherwise a change of `render.yaml` in `main` could deploy the public shop without a person. After such a change, a person clicks **Manual sync**; this can deploy the public shop too, so check staging first and run the smoke check after it.
-3. Smoke check on staging. Leave staging alone for 20 minutes, so that it falls asleep, and check again: Render does not promise in so many words that the files of the build come back.
-4. Smoke check on the public shop. Good: its address can be told.
-5. Practise a rollback once on staging.
+- **Settings > Environments > public > Required reviewers** is on. Without it, one wrong line in `public-shop.yml` would release every commit, and nobody would have said yes. Set it before the workflow is in `main`: GitHub makes a missing environment by itself, without any rule.
+- AWS lets in only this repository, and only `main`. The role for the public shop is given only to a job that got the yes. There is no stored key.
+- The two roles and the name of the server are secrets, because the log of a public repository is public. Never print them.
 
-## What the free level means
+## What we accept in a demo
 
-- The database is made during the deploy, with the catalogue in it. Accounts, carts and orders are lost at every sleep, restart and deploy.
+- The database is a file inside each version, with the catalogue in it. A new version starts with an empty one: accounts, carts and orders are lost. After a rollback, the old version has its own old file again.
 - After that, cart numbers start again. An old cart cookie can then open the new cart of another guest: it shows parts, no names or addresses.
 - The shop sends no emails, so "forgotten password" does not work. There is no staff user.
-- Both services share 750 hours a month. When they are used up, Render stops both until the next month, and a rollback does not help. Do not keep the shops awake with automatic requests.
+- Both copies share one small server. It costs money every hour, also when nobody visits the shop.
