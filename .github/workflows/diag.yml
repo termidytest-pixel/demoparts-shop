@@ -1,7 +1,7 @@
 name: Diag
 on:
-  push:
-    branches: [diag-api]
+  pull_request:
+    branches: [diag-base]
 permissions:
   contents: read
   pull-requests: write
