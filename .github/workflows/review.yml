@@ -55,7 +55,8 @@ jobs:
       # - Do not turn on show_full_output: these logs are public.
       - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # My own Claude subscription pays. A team takes an API key: anthropic_api_key.
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
           prompt: |
             Review pull request ${{ github.event.pull_request.number }} of this repository.
