@@ -1,0 +1,25 @@
+name: Diag
+on:
+  push:
+    branches: [diag-api]
+permissions:
+  contents: read
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - name: The API answers
+        run: |
+          python3 - <<'P'
+          import os, json, urllib.request, urllib.error
+          k = os.environ['ANTHROPIC_API_KEY']
+          print('length', len(k), 'spaces', k != k.strip())
+          for m in ('claude-haiku-5-5', 'claude-opus-5-6'):
+              r = urllib.request.Request('https://api.anthropic.com/v1/messages', data=json.dumps({'model': m, 'max_tokens': 16, 'messages': [{'role': 'user', 'content': 'hi'}]}).encode(), headers={'x-api-key': k.strip(), 'anthropic-version': '2023-06-01', 'content-type': 'application/json'})
+              try: print(m, urllib.request.urlopen(r, timeout=30).status)
+              except urllib.error.HTTPError as e:
+                  d = json.loads(e.read())['error']; print(m, e.code, d.get('type'), d.get('message', '')[:160])
+          P
