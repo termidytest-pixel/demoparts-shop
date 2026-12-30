@@ -1,5 +1,7 @@
 # SHOP-43: The shop gets a public address
 
+> **Changed after this plan: the shop runs on AWS, not on Render.** The five signs, the two copies, the smoke check and the person's yes stay. `render.yaml` became three workflows, `RENDER` became `DEMOPARTS_HOST`, and nothing sleeps. What is true now stands in `docs/release.md`; below is the plan as it was.
+
 ## Context
 Version 1.0 runs only on our machine. It goes to Render, free level, as two copies: **staging** updates itself from `main`, the **public** shop changes only by a person's hand. R-00 is right: no FSD rule asks for hosting, and `docs/fsd.md` does not change. SHOP-1 is Done.
 

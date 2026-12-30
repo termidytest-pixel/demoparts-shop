@@ -24,12 +24,12 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
-# Render sets RENDER in its builds and its services. What differs there is at the
-# end of this file.
-ON_RENDER = 'RENDER' in os.environ
+# Our server sets DEMOPARTS_HOST, the address of this copy of the shop. What differs
+# there is at the end of this file.
+ON_SERVER = 'DEMOPARTS_HOST' in os.environ
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = not ON_RENDER
+DEBUG = not ON_SERVER
 
 # From DJANGO_SECRET_KEY. Without it: a random key while DEBUG is on, else an error.
 SECRET_KEY = read_secret_key(os.environ, DEBUG)
@@ -233,11 +233,11 @@ OSCAR_ORDER_STATUS_PIPELINE = {
 OSCAR_SEARCH_FACETS = {'fields': {}, 'queries': {}}
 
 
-# The two copies on Render, see render.yaml and docs/release.md
+# The two copies on our server, see docs/release.md
 
-if ON_RENDER:
-    ALLOWED_HOSTS = [os.environ['RENDER_EXTERNAL_HOSTNAME']]
-    # Render takes HTTPS and passes it on to us as HTTP, so Django has to be told
+if ON_SERVER:
+    ALLOWED_HOSTS = [os.environ['DEMOPARTS_HOST']]
+    # CloudFront takes HTTPS and passes it on to us as HTTP, so Django has to be told
     # that forms from the HTTPS address are ours.
     CSRF_TRUSTED_ORIGINS = [f'https://{host}' for host in ALLOWED_HOSTS]
 

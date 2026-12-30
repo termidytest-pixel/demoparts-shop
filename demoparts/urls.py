@@ -19,7 +19,7 @@ urlpatterns = [
 
     path('build-your-pc/', BuildView.as_view(), name='build'),
 
-    # Also with DEBUG off: on Render nobody else serves the product pictures.
+    # Also with DEBUG off: on the server nobody else serves the product pictures.
     re_path(r'^media/(?P<path>.*)$', serve, {'document_root': settings.MEDIA_ROOT}),
 
     path('', include(apps.get_app_config('oscar').urls[0])),
