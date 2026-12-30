@@ -29,13 +29,10 @@ jobs:
         with:
           persist-credentials: false
       # This role can change staging, and take either copy back or off. It cannot put a version on the public shop.
-      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
-        with:
-          role-to-assume: ${{ secrets.AWS_MAIN_ROLE }}
-          aws-region: ${{ vars.AWS_REGION }}
-          mask-aws-account-id: true
       - name: Put it on staging
         env:
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          AWS_ROLE: ${{ secrets.AWS_MAIN_ROLE }}
           AWS_SERVER: ${{ secrets.AWS_SERVER }}
           COMMIT: ${{ inputs.commit || github.sha }}
         run: bash tools/run_on_server.sh demoparts-staging "Commit=$COMMIT"

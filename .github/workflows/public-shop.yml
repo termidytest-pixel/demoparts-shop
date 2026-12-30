@@ -32,13 +32,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
-        with:
-          role-to-assume: ${{ secrets.AWS_PUBLIC_ROLE }}
-          aws-region: ${{ vars.AWS_REGION }}
-          mask-aws-account-id: true
       - name: Put it on the public shop
         env:
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          AWS_ROLE: ${{ secrets.AWS_PUBLIC_ROLE }}
           AWS_SERVER: ${{ secrets.AWS_SERVER }}
           COMMIT: ${{ inputs.commit }}
         run: bash tools/run_on_server.sh demoparts-public "Commit=$COMMIT"
