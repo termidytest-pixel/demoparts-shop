@@ -81,7 +81,7 @@ Almost all behaviour comes from Oscar; `demoparts/` is a thin layer of settings,
 - **Settings**: `settings.py` star-imports `oscar.defaults` at the top, and the `OSCAR_*` values at the bottom override it. Many effective settings (e.g. `HAYSTACK_SIGNAL_PROCESSOR`) are therefore only visible in Oscar's `defaults.py`.
 - **On Render**: Render sets `RENDER`, and that turns `DEBUG` off and switches on the block at the end of `settings.py` (host, secure cookies, WhiteNoise, no emails, errors in the log). Everywhere else `DEBUG` is on.
 - **Secret key**: it comes from `DJANGO_SECRET_KEY` in the environment, through `demoparts/secret_key.py`; Django does not open `.env` itself. Without it, every start gets a new random key while `DEBUG` is on (tests, Checks and Claude's sandbox work, but a restart of `runserver` signs everybody out), and with `DEBUG` off Django does not start. Render makes a key for each of the two services.
-- **Templates**: files under `demoparts/templates/oscar/` shadow Oscar's templates of the same path, because `demoparts` comes before the Oscar apps in `INSTALLED_APPS`. They extend the template they shadow (`{% extends "oscar/base.html" %}` inside `oscar/base.html`) and override single blocks rather than copying the whole file. Templates for forked apps go here too: the forked app comes after `oscar.config.Shop` in `INSTALLED_APPS`, so Oscar's version would win over a template inside it.
+- **Templates**: files under `demoparts/templates/oscar/` shadow Oscar's templates of the same path, because `demoparts` comes before the Oscar apps in `INSTALLED_APPS`. They extend the template they shadow (`{% extends "oscar/base.html" %}` inside `oscar/base.html`) and override single blocks rather than copying the whole file. One exception has no blocks and is a copy with more lines: `search/indexes/product/item_text.txt`; compare it with Oscar's after an upgrade. Templates for forked apps go here too: the forked app comes after `oscar.config.Shop` in `INSTALLED_APPS`, so Oscar's version would win over a template inside it.
 - **Models**: get Oscar models through `oscar.core.loading.get_model`, not direct imports, as `import_parts` does.
 
 ### Catalogue import
@@ -100,7 +100,8 @@ Almost all behaviour comes from Oscar; `demoparts/` is a thin layer of settings,
 
 Catalogue and category pages are served from the Whoosh index, not directly from the database, so a stale index shows up as missing products or wrong listings.
 
-- Haystack reindexes a product when the `Product` itself is saved. Saving only a `StockRecord` or `ProductCategory` does not update the index.
+- The words that the search finds a part by (R-28) are in `demoparts/templates/oscar/search/indexes/product/item_text.txt`. After a change there, run `update_index`.
+- Haystack reindexes a product when the `Product` itself is saved. Saving only a `StockRecord`, `ProductCategory` or `Category` does not update the index, so the search knows the new name of a menu category only after `update_index`, which `import_parts` also runs.
 - `import_parts` saves each product before its category and stock record, so the automatic reindexing sees incomplete data. The command therefore runs `update_index` once the import transaction has committed; keep that step last.
 - `search_backend.py` replaces Haystack's Whoosh paging, which repeats and drops products when the last page is short. Keep `PagedWhooshEngine` as the engine.
 - Search facets are deliberately disabled (`OSCAR_SEARCH_FACETS`) because Whoosh splits their values into word stems.
