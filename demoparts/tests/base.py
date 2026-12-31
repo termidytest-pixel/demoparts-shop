@@ -1,12 +1,16 @@
 """Shared setup: the real catalogue, and a customer who uses the shop's pages."""
+import logging
+import tempfile
 from contextlib import contextmanager
 from decimal import Decimal
 from io import StringIO
+from pathlib import Path
 from unittest import mock
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from oscar.core.loading import get_model
 
@@ -22,6 +26,7 @@ StockRecord = get_model('partner', 'StockRecord')
 
 GOOD_BUILD = ('CPU-0101', 'MB-0201', 'RAM-0301', 'GPU-0402', 'CASE-0502', 'PSU-0601')
 CABLE = 'CABLE-0001'
+SUPPLIER_LIST = settings.BASE_DIR / 'data' / 'supplier-update.csv'
 
 R01_TEXT = (
     'The processor does not fit the motherboard: Intel Core i5-12400F processor '
@@ -69,15 +74,30 @@ def r12_text(count_and_kind):
 
 
 class OwnIndexMixin:
-    """Keeps a test class out of the development search index."""
+    """Keeps a test class out of the development search index and the real logs."""
 
     @classmethod
     def setUpClass(cls):
         cls.enterClassContext(temporary_index())
+        folder = Path(cls.enterClassContext(tempfile.TemporaryDirectory()))
+        # And out of the real shop log.
+        cls.log_path = folder / 'shop.log'
+        shop_log = logging.getLogger('demoparts.shop_log')
+        [real] = shop_log.handlers
+        handler = logging.FileHandler(cls.log_path, encoding='utf-8', delay=True)
+        handler.setFormatter(real.formatter)
+        cls.enterClassContext(mock.patch.object(shop_log, 'handlers', [handler]))
+        cls.addClassCleanup(handler.close)
+        # And do not start or read the real silence of the alert.
+        cls.enterClassContext(override_settings(FIT_ALERT_FILE=folder / 'fit_alert_sent'))
         super().setUpClass()
 
 
 class ShopTestCase(OwnIndexMixin, TestCase):
+    def setUp(self):
+        super().setUp()
+        settings.FIT_ALERT_FILE.unlink(missing_ok=True)
+
     @classmethod
     def setUpTestData(cls):
         cls.import_parts()
@@ -87,11 +107,30 @@ class ShopTestCase(OwnIndexMixin, TestCase):
             is_shipping_country=True)
 
     @staticmethod
-    def import_parts():
-        """Import the real parts and return what the command prints."""
+    def import_parts(*path):
+        """Import the real parts, or another file, and return what the command prints."""
         output = StringIO()
-        call_command('import_parts', verbosity=0, stdout=output)
+        call_command('import_parts', *path, verbosity=0, stdout=output)
         return output.getvalue()
+
+    @contextmanager
+    def new_log_lines(self):
+        """Yield a list; at the end it has the shop log lines written meanwhile.
+
+        The time and the level are checked and left out: only a broken check is an ERROR.
+        """
+        def read():
+            if not self.log_path.exists():
+                return []
+            return self.log_path.read_text(encoding='utf-8').splitlines()
+        before = len(read())
+        lines = []
+        yield lines
+        for line in read()[before:]:
+            level = 'ERROR' if ' rule=R-17 ' in line else 'INFO'
+            self.assertRegex(
+                line, rf'^\d{{4}}-\d\d-\d\dT\d\d:\d\d:\d\dZ {level} ')
+            lines.append(line.split(f' {level} ', 1)[1])
 
     def create_cable(self):
         """Sell a product that is not one of the six kinds."""

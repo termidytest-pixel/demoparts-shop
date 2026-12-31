@@ -10,7 +10,7 @@ from itertools import count
 
 from oscar.core.loading import get_class
 
-from demoparts.apps.basket.fit import CHECK_IS_BROKEN, check_products
+from demoparts.apps.basket.fit import CHECK_IS_BROKEN, check_products, is_broken
 from demoparts.build.parts import PLACES, build_address, get_parts
 from demoparts.compat import PROCESSOR
 from demoparts.discount.full_set import get_full_set_price
@@ -101,7 +101,7 @@ def check_suggestion(values):
             if part.is_sold_out:
                 reasons.append(f'{part.name} is sold out.')
     problems = check_products([part.product for part in chosen])
-    if CHECK_IS_BROKEN in problems:
+    if is_broken(problems):
         return Result(text=CHECK_IS_BROKEN.text)
     reasons += [problem.text for problem in problems]
     total = get_total(chosen)
@@ -183,7 +183,7 @@ def find_cheapest(parts):
     while starts:
         _, _, chosen = heappop(starts)
         problems = check_products([part.product for part in chosen])
-        if CHECK_IS_BROKEN in problems:
+        if is_broken(problems):
             return CHECK_IS_BROKEN
         if problems:
             continue

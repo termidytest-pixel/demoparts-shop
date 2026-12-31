@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 
 from oscar.core.loading import get_class, get_model
 
-from demoparts.apps.basket.fit import CHECK_IS_BROKEN, check_products
+from demoparts.apps.basket.fit import check_products, is_broken
 from demoparts.build.parts import PLACES, get_parts
 
 ProductReview = get_model('reviews', 'ProductReview')
@@ -170,7 +170,7 @@ def answer_check_fit(values, notes):
     if len({part.product.product_class.slug for part in parts}) < len(parts):
         raise CannotRead('Give at most one part of each kind.')
     problems = check_products([part.product for part in parts])
-    if CHECK_IS_BROKEN in problems:
+    if is_broken(problems):
         notes.is_check_broken = True
     texts = [problem.text for problem in problems]
     notes.fit_texts += [text for text in texts if text not in notes.fit_texts]

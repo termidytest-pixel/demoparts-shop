@@ -4,6 +4,7 @@ __pycache__/
 db.sqlite3
 media/
 whoosh_index/
+logs/
 staticfiles/
 .claude/worktrees/
 .playwright-mcp/

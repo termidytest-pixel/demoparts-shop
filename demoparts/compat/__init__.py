@@ -54,6 +54,7 @@ class Part:
     # What we know about the part, such as {'socket': 'AM5'}. A value that is
     # missing or None means "we do not know".
     data: dict = field(default_factory=dict)
+    sku: str = ''  # not used here: the shop finds its part again by it
 
 
 @dataclass(frozen=True)
@@ -62,6 +63,7 @@ class Problem:
     text: str  # exactly what the customer reads
     parts: tuple
     stops_order: bool
+    reason: str = ''  # what was compared, in short, for the log of the shop
 
 
 def check_build(parts):
@@ -94,6 +96,7 @@ def check_one_of_each_kind(parts):
                 'Please keep one and order the rest separately.'),
             parts=tuple(same_kind),
             stops_order=True,
+            reason=f'{count} {plural} > 1',
         ))
     return problems
 
@@ -115,6 +118,7 @@ def check_processor_fits_motherboard(parts):
                     f'{motherboard.name} has socket {has}.'),
                 parts=(processor, motherboard),
                 stops_order=True,
+                reason=f'processor {needs} != motherboard {has}',
             ))
     return problems
 
@@ -136,6 +140,7 @@ def check_memory_fits_motherboard(parts):
                     f'{motherboard.name} takes {takes}.'),
                 parts=(memory, motherboard),
                 stops_order=True,
+                reason=f'memory {is_type} != motherboard {takes}',
             ))
     return problems
 
@@ -157,6 +162,7 @@ def check_graphics_card_fits_case(parts):
                     f'{case.name} takes up to {limit} mm.'),
                 parts=(card, case),
                 stops_order=True,
+                reason=f'card {length} mm > case {limit} mm',
             ))
     return problems
 
@@ -190,6 +196,9 @@ def check_power_supply_is_strong_enough(parts):
                         f'{supply.name} gives {gives} W.'),
                     parts=(processor, card, supply),
                     stops_order=True,
+                    reason=(
+                        f'power supply {gives} W < {with_reserve} W '
+                        f'({processor_w} W + {card_w} W, with the 30% reserve)'),
                 ))
     return problems
 
@@ -219,6 +228,7 @@ def check_motherboard_fits_case(parts):
                     f'{case.name} takes {words}.'),
                 parts=(motherboard, case),
                 stops_order=True,
+                reason=f'motherboard {size} not in case {takes}',
             ))
     return problems
 
@@ -244,6 +254,7 @@ def check_missing_data(parts):
                         f'{words} of {part.name}.'),
                     parts=(part,),
                     stops_order=False,
+                    reason=f'{words} is not known',
                 ))
     return problems
 
