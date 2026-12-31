@@ -886,6 +886,95 @@ class ShownBuildTests(ShopTestCase):
                 self.click(page)
                 self.assert_cart(*GOOD_BUILD)
 
+    def set_price(self, sku, price):
+        StockRecord.objects.filter(partner_sku=sku).update(price=price)
+
+    def suspend_offer(self):
+        """Switch the 5% off on the staff pages."""
+        offer = get_model('offer', 'ConditionalOffer').objects.get(
+            name='5% off for a full set')
+        self.staff_browser().post(
+            reverse('dashboard:offer-detail', kwargs={'pk': offer.pk}), {'suspend': ''})
+
+    def assert_prices(self, page, *prices):
+        """The lines at the totals: (total, lower price or None) for each build."""
+        lines = re.findall(
+            r'<p class="(?:build-total|full-set)">(.*?)</p>', page.content.decode())
+        self.assertEqual(lines, [
+            line for total, lower in prices for line in (
+                f'Total: {total}',
+                *([f'With 5% off for a full set: {lower}'] if lower else []))])
+        self.assertContains(
+            page, '5% off', count=len([lower for _, lower in prices if lower]))
+
+    def test_r33_build_shows_the_price_to_pay_as_guest(self):
+        self.check_price_to_pay()
+
+    def test_r33_build_shows_the_price_to_pay_signed_in(self):
+        self.sign_in()
+        self.check_price_to_pay()
+
+    def check_price_to_pay(self):
+        self.set_price('GPU-0402', '259.00')
+        page = self.write()
+        self.assert_prices(page, ('$982.96', '$933.81'))
+        cart = self.click(page)
+        self.assertRedirects(cart, reverse('basket:summary'))
+        self.assertEqual(cart.context['basket'].total_incl_tax, Decimal('933.81'))
+        self.assertContains(cart, '$933.81')
+
+    def test_r33_offer_off_shows_only_the_total(self):
+        self.set_price('GPU-0402', '259.00')
+        self.assert_prices(self.write(), ('$982.96', '$933.81'))
+        self.suspend_offer()
+        self.assert_prices(self.page(), ('$982.96', None))
+        page = self.write('Another one')
+        self.assert_prices(page, ('$982.96', None), ('$982.96', None))
+        self.assertEqual(
+            self.click(page).context['basket'].total_incl_tax, Decimal('982.96'))
+
+    def test_r33_each_build_has_its_own_lower_price(self):
+        self.write()
+        self.ask_model.return_value = words('Good choice.')
+        self.write('Thank you')
+        self.ask_model.return_value = suggest_build(EXPENSIVE_BUILD)
+        self.assert_prices(
+            self.write('A quicker one'),
+            ('$972.96', '$924.31'), ('$3,198.95', '$3,039.00'))
+
+    def test_r33_lower_price_belongs_to_the_shown_total(self):
+        self.write()
+        self.set_price('GPU-0402', '259.00')
+        self.assert_prices(self.page(), ('$972.96', '$924.31'))
+        self.assert_prices(
+            self.write('Again, please'),
+            ('$972.96', '$924.31'), ('$982.96', '$933.81'))
+
+    def test_r33_no_lower_price_when_the_check_is_broken(self):
+        self.write()
+        with self.broken_check():
+            page = self.page()
+        self.assert_prices(page, ('$972.96', None))
+        self.assertEqual(len(self.change_links(page)), 1)
+        self.assert_prices(self.page(), ('$972.96', '$924.31'))
+
+    def test_r33_no_lower_price_with_a_part_we_no_longer_sell(self):
+        self.assert_prices(self.write(), ('$972.96', '$924.31'))
+        Product.objects.filter(upc='MB-0201').update(is_public=False)
+        self.assert_prices(self.page(), ('$972.96', None))
+
+    def test_r33_shop_writes_the_lower_price_and_not_the_model(self):
+        self.assert_prices(self.write(), ('$972.96', '$924.31'))
+        self.ask_model.return_value = words('It costs $924.31.')
+        with self.assertLogs('demoparts.assistant.conversation', 'ERROR'):
+            page = self.write('What does it cost?')
+        self.assertContains(page, NOT_CORRECT_TEXT)
+        self.assertNotContains(page, 'It costs $924.31.')
+        sent = json.dumps(self.ask_model.call_args.args[1])
+        self.assertIn('Total: $972.96', sent)
+        self.assertNotIn('924.31', sent)
+        self.assertNotIn('5%', sent)
+
     def test_r23_model_knows_the_button(self):
         # Or it says that only the page "Build your PC" fills the cart.
         self.write()

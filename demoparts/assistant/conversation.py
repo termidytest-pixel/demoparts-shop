@@ -104,6 +104,8 @@ class Turn:
     pieces: tuple = ()  # the answer again, with the links (R-24)
     # Builds that did not pass only because of their price, as part numbers.
     over_limit: tuple = ()
+    # The lower price of the build (R-33). The view asks for it each time.
+    full_set_price: Decimal | None = None
 
     @property
     def answer_for_model(self):
