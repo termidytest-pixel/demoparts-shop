@@ -15,6 +15,9 @@ from demoparts.tests.base import (
 
 PLACES = (
     'processor', 'motherboard', 'memory', 'graphics card', 'case', 'power supply')
+START_TEXT = (
+    'New to this? Start with the processor, then choose the other parts in any order. '
+    'We tell you at once if two parts do not fit.')
 REPLACE_TEXT = 'Your cart is not empty. This build will replace the parts in it.'
 REFUSED = 'We cannot put this build in the cart: {}. Your cart has not changed.'
 Basket = get_model('basket', 'Basket')
@@ -508,6 +511,21 @@ class BuildPageTests(ShopTestCase):
         self.choose('MB-0202')
         self.assert_build('CPU-0101', 'MB-0202')
         self.assert_problems(R01_TEXT)
+
+    def test_r06_page_without_parts_says_where_to_start(self):
+        self.assert_build()
+        self.assertContains(self.page, START_TEXT, count=1)
+        html = self.page.content.decode()
+        self.assertLess(html.index('<h1>Build your PC</h1>'), html.index(START_TEXT))
+        self.assertLess(html.index(START_TEXT), html.index('<div class="mat">'))
+
+    def test_r06_first_part_takes_away_where_to_start(self):
+        self.choose('CASE-0502')
+        self.assert_build('CASE-0502')
+        self.assertNotContains(self.page, 'New to this?')
+        self.remove('CASE-0502')
+        self.assert_build()
+        self.assertContains(self.page, START_TEXT, count=1)
 
     def test_r06_part_numbers_in_lists_and_your_build(self):
         listed = []
