@@ -51,6 +51,8 @@
 .build-page .place .none { color:var(--soft); }
 .build-page .place .bad { color:var(--bad); }
 .build-page .remove { border-radius:9px; padding:10px; font-size:14px; text-decoration:underline; }
+.build-page .start-over { margin:-8px 0 6px; }  /* the link has its own space for a finger */
+.build-page .start-over a { display:inline-block; padding:10px 0; font-size:14px; text-decoration:underline; }
 .build-page .no { color:var(--soft); font-size:13px; font-weight:400; white-space:nowrap; }
 .build-page .price { font-variant-numeric:tabular-nums; white-space:nowrap; }
 

@@ -632,6 +632,38 @@ class BuildPageTests(ShopTestCase):
         self.assertTrue(self.put_form().disabled)
         self.assert_cart(CPU_0103=1)
 
+    def start_over_links(self):
+        links = Links(self.page.content.decode()).links
+        return [href for href, _, text in links if text == 'Start over']
+
+    def test_r06_start_over_empties_all_places_and_keeps_the_cart(self):
+        self.add('CPU-0103')
+        self.go(reverse('build'))
+        self.choose('CPU-0101', 'MB-0202')
+        self.assert_problems(R01_TEXT)
+        [href] = self.start_over_links()
+        # The address of the first visit, so everything on that page is back too.
+        self.assertEqual(href, reverse('build'))
+        self.go(href)
+        self.assert_build()
+        self.assert_no_problems()
+        self.assert_total('$0.00')
+        self.assert_missing(*PLACES)
+        self.assertEqual(self.start_over_links(), [])
+        self.assert_cart(CPU_0103=1)
+
+    def test_r06_start_over_needs_a_part(self):
+        self.assertEqual(self.start_over_links(), [])
+        self.go(reverse('build') + '?processor=CPU-0999')
+        self.assertEqual(self.start_over_links(), [])
+        self.choose('CASE-0502')
+        self.assertEqual(len(self.start_over_links()), 1)
+        html = self.page.content.decode()
+        self.assertLess(html.index('<h1>Build your PC</h1>'), html.index('Start over'))
+        self.assertLess(html.index('Start over'), html.index('<div class="mat">'))
+        self.remove('CASE-0502')
+        self.assertEqual(self.start_over_links(), [])
+
     def test_r06_click_without_parts_keeps_the_cart(self):
         self.add('CPU-0103')
         response = self.client.post(reverse('basket:put-build'))

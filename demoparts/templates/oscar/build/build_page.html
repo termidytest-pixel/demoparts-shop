@@ -16,6 +16,7 @@
         <section>
             {% include "oscar/partials/alert_messages.html" %}
             <h1>Build your PC</h1>
+            {% if has_parts %}<p class="start-over"><a href="{% url "build" %}">Start over</a></p>{% endif %}
             {% for sku in unknown %}
                 <p class="problem unknown everywhere">We do not sell {{ sku }}.</p>
             {% endfor %}
