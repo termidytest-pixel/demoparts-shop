@@ -16,6 +16,7 @@ from demoparts.tests.base import (
 ConditionalOffer = get_model('offer', 'ConditionalOffer')
 
 QUESTION = 'You already have a build with this name. Do you want to replace it?'
+TAKEN_TEXT = 'You already have a build with this name.'
 SIGN_IN_TEXT = 'Sign in to save this build'
 B760_NAME = 'ASUS PRIME B760M-A AX'
 B580_NAME = "Intel Arc B580 graphics (Intel's own card)"
@@ -62,7 +63,7 @@ class SavedBuildTests(ShopTestCase):
         return [
             (unescape(name), total, lower, href, delete)
             for href, name, total, lower, delete in re.findall(
-                r'<td[^>]*><a href="([^"]*)">([^<]*)</a></td>'
+                r'<td[^>]*><a href="([^"]*)">([^<]*)</a>\s*<a [^>]*>Rename</a>\s*</td>'
                 r'\s*<td>\s*([^<]*?)\s*(?:<p[^>]*>([^<]*)</p>\s*)?</td>'
                 r'\s*<td>\s*<form method="post" action="([^"]*)">',
                 page.content.decode())]
@@ -321,6 +322,148 @@ class SavedBuildTests(ShopTestCase):
             f"{reverse('customer:login')}?next={open_address}")
         self.client.post(delete_address)
         self.assertTrue(SavedBuild.objects.exists())
+
+    # Renaming
+
+    def rename_address(self, name):
+        """The address of "Rename" next to this name."""
+        [address] = [
+            unescape(href) for listed, href in re.findall(
+                r'>([^<]*)</a>\s*<a [^>]*href="([^"]*)"[^>]*>Rename</a>',
+                self.client.get(reverse('saved_builds:list')).content.decode())
+            if unescape(listed) == name]
+        return address
+
+    def rename_forms(self, page):
+        """The open fields: [(address, {field: value}), ...]"""
+        return [
+            (action, {
+                attrs['name']: unescape(attrs['value']) for attrs in (
+                    dict(re.findall(r'(\w+)="([^"]*)"', tag))
+                    for tag in re.findall(r'<input[^>]*>', body))})
+            for action, body in re.findall(
+                r'<form[^>]*action="([^"]*/rename/)"[^>]*>(.*?)</form>',
+                page.content.decode(), re.S)]
+
+    def click_rename(self, name):
+        """Click "Rename" next to a name; return the address and the fields."""
+        page = self.client.get(reverse('saved_builds:list') + self.rename_address(name))
+        [(action, data)] = self.rename_forms(page)
+        self.assertEqual(data['name'], name)
+        return action, data
+
+    def rename(self, name, new_name):
+        """Click "Rename", write the new name and click "Save"."""
+        action, data = self.click_rename(name)
+        return self.client.post(action, {**data, 'name': new_name}, follow=True)
+
+    def names(self):
+        return [name for name, _ in self.totals()]
+
+    def test_r30_rename(self):
+        self.sign_in()
+        self.save('Games', *GOOD_BUILD)
+        self.save('Work', 'CPU-0101')
+        page = self.rename('Work', ' Office ')
+        self.assertEqual(page.request['PATH_INFO'], reverse('saved_builds:list'))
+        self.assertEqual(self.rename_forms(page), [])
+        self.assertEqual(
+            self.totals(), [('Games', '$972.96'), ('Office', '$194.00')])
+        self.assert_build(self.open('Office'), 'CPU-0101')
+        self.assert_build(self.open('Games'), *GOOD_BUILD)
+
+    def test_r30_rename_to_a_taken_name_changes_nothing(self):
+        self.sign_in()
+        self.save('Games', *GOOD_BUILD)
+        self.save('Office', 'CPU-0101')
+        page = self.rename('Office', 'games')
+        self.assertEqual(self.messages(page), [TAKEN_TEXT])
+        self.assertContains(page, TAKEN_TEXT, count=1)
+        # The field is still open, for another try.
+        [(_, data)] = self.rename_forms(page)
+        self.assertEqual(data['name'], 'Office')
+        self.assertEqual(
+            self.totals(), [('Games', '$972.96'), ('Office', '$194.00')])
+        self.assert_build(self.open('Office'), 'CPU-0101')
+        self.assert_build(self.open('Games'), *GOOD_BUILD)
+
+    def test_r30_rename_opens_a_field_only_for_this_build(self):
+        self.sign_in()
+        self.save('Games', *GOOD_BUILD)
+        self.save('Work', 'CPU-0101')
+        address = reverse('saved_builds:list')
+        # An address that belongs to no build opens nothing.
+        for closed in (address, f'{address}?rename=', f'{address}?rename=x'):
+            with self.subTest(address=closed):
+                page = self.client.get(closed)
+                self.assertEqual(self.rename_forms(page), [])
+                for name in ('Games', 'Work'):
+                    self.assertContains(page, f'>{name}<', count=1)
+                    self.assertNotContains(page, f'value="{name}"')
+        page = self.client.get(address + self.rename_address('Work'))
+        self.assertEqual(
+            [data['name'] for _, data in self.rename_forms(page)], ['Work'])
+        self.assertNotContains(page, 'value="Games"')
+        self.assertContains(page, 'Save</button>', count=1)
+
+    def test_r30_rename_to_other_letters_of_its_own_name(self):
+        self.sign_in()
+        self.save('Games', *GOOD_BUILD)
+        self.assertEqual(self.messages(self.rename('Games', 'GAMES')), [])
+        self.assertEqual(self.names(), ['GAMES'])
+        self.rename('GAMES', 'GAMES')
+        self.assertEqual(self.names(), ['GAMES'])
+
+    def test_r30_rename_needs_a_name_that_is_not_too_long(self):
+        self.sign_in()
+        self.save('Games', 'CPU-0101')
+        for name, text in (
+                ('', 'Please write a name for this build.'),
+                ('   ', 'Please write a name for this build.'),
+                ('x' * 51, 'The name can have up to 50 characters.')):
+            with self.subTest(name=name):
+                page = self.rename('Games', name)
+                self.assertEqual(self.messages(page), [text])
+                self.assertEqual(len(self.rename_forms(page)), 1)
+                self.assertEqual(self.names(), ['Games'])
+        self.rename('Games', 'x' * 50)
+        self.assertEqual(self.names(), ['x' * 50])
+
+    def test_r30_rename_shows_the_name_as_text_and_not_as_html(self):
+        self.sign_in()
+        self.save('Games', 'CPU-0101')
+        name = '<b>"Mine" & yours</b>'
+        self.assertNotContains(self.rename('Games', name), '<b>"Mine"')
+        self.assertNotContains(
+            self.client.get(reverse('saved_builds:list') + self.rename_address(name)),
+            '<b>"Mine"')
+        self.click_rename(name)
+
+    def test_r30_two_customers_can_rename_to_the_same_name(self):
+        self.sign_in()
+        self.save('Games', *GOOD_BUILD)
+        self.sign_in_other()
+        self.save('Work', 'CPU-0101')
+        self.assertEqual(self.messages(self.rename('Work', 'Games')), [])
+        self.assertEqual(self.totals(), [('Games', '$194.00')])
+
+    def test_r30_other_customer_cannot_rename(self):
+        self.sign_in()
+        self.save('Games', *GOOD_BUILD)
+        address = reverse('saved_builds:list') + self.rename_address('Games')
+        action, data = self.click_rename('Games')
+        data['name'] = 'Mine'
+        self.assertEqual(self.client.get(action).status_code, 405)
+        self.sign_in_other()
+        self.assertEqual(self.client.post(action, data).status_code, 404)
+        page = self.client.get(address)
+        self.assertEqual(self.rename_forms(page), [])
+        self.assertNotContains(page, 'Games')
+        self.client.logout()
+        self.assertRedirects(
+            self.client.post(action, data),
+            f"{reverse('customer:login')}?next={action}")
+        self.assertEqual(SavedBuild.objects.get().name, 'Games')
 
     # One price on every page
 

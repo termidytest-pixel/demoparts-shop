@@ -11,7 +11,9 @@
             </tr>
             {% for row in builds %}
                 <tr>
-                    <td class="text-break"><a href="{% url "saved_builds:open" pk=row.build.pk %}">{{ row.build.name }}</a></td>
+                    <td class="text-break"><a href="{% url "saved_builds:open" pk=row.build.pk %}">{{ row.build.name }}</a>
+                        <a class="btn btn-secondary btn-sm ml-2" href="?rename={{ row.build.pk }}" aria-label="Rename {{ row.build.name }}">Rename</a>
+                    </td>
                     <td>
                         {{ row.total|currency }}
                         {# The line of the build page, so both use the same words (R-33). #}
@@ -24,6 +26,19 @@
                         </form>
                     </td>
                 </tr>
+                {% if row.is_open %}
+                    {# A row of its own, so that the field is wide enough to read on a phone (R-30). #}
+                    <tr>
+                        <td colspan="3">
+                            <form method="post" action="{% url "saved_builds:rename" pk=row.build.pk %}">
+                                {% csrf_token %}
+                                <label for="new-name">Name</label>
+                                <input type="text" class="form-control mb-2" id="new-name" name="name" value="{{ row.build.name }}" maxlength="50" required autofocus autocomplete="off">
+                                <button type="submit" class="btn btn-primary">Save</button>
+                            </form>
+                        </td>
+                    </tr>
+                {% endif %}
             {% endfor %}
         </table>
     {% else %}
