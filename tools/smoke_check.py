@@ -22,7 +22,7 @@ from urllib.request import HTTPCookieProcessor, Request, build_opener
 
 SIGNS = {
     1: 'a page answers with an error',
-    2: 'the good build cannot be ordered for $972.96',
+    2: 'the good build cannot be ordered for $972.96, or for $924.31 with the full-set discount',
     3: 'a build that does not fit can be ordered',
     4: 'a page does not say that this is a demo shop',
     5: "a visitor sees Django's yellow debug page",
@@ -34,6 +34,10 @@ GOOD_BUILD = {
     'graphics-card': 'GPU-0402', 'case': 'CASE-0502', 'power-supply': 'PSU-0601'}
 MISFIT = {'processor': 'CPU-0101', 'motherboard': 'MB-0202'}
 TOTAL = '$972.96'
+# Staff can switch the discount off (R-31). The build page says if it is on, and then
+# the cart, the checkout and the order must give it too (R-33).
+DISCOUNT_LINE = 'With 5% off for a full set:'
+LOWER_PRICE = '$924.31'
 NOTICE = (
     'Demo shop: nothing is sold here. Do not enter real personal data. '
     'This shop is not connected with the makers of the parts.')
@@ -130,6 +134,7 @@ class Browser:
         self.shop = shop
         self.opener = build_opener(HTTPCookieProcessor(CookieJar()))
         self.opener.addheaders = [('User-Agent', 'demoparts-smoke-check')]
+        self.has_discount = False  # what the build page said last about the good build
 
     def fetch(self, address, fields=None, referer=None):
         """Open an address and return the page, whatever its status is."""
@@ -173,12 +178,29 @@ class Browser:
 
     def put_in_cart(self, build, sign):
         page = self.open(f'/build-your-pc/?{urlencode(build)}')
-        if build is GOOD_BUILD and f'Total: {TOTAL}' not in page.text:
-            raise Bad(sign, f'the build page does not say "Total: {TOTAL}"')
+        if build is GOOD_BUILD:
+            self.read_price(page, sign)
         cart = self.send(page, 'processor', sign, target=PUT_BUILD)
         if cart.path != CART:
             raise Bad(sign, f'the build does not go into the cart, we are at {cart.path}')
         return cart
+
+    def read_price(self, page, sign):
+        if f'Total: {TOTAL}' not in page.text:
+            raise Bad(sign, f'the build page does not say "Total: {TOTAL}"')
+        self.has_discount = DISCOUNT_LINE in page.text
+        if self.has_discount and f'{DISCOUNT_LINE} {LOWER_PRICE}' not in page.text:
+            raise Bad(sign, f'the build page does not say "{DISCOUNT_LINE} {LOWER_PRICE}"')
+
+    def check_price(self, page, place):
+        """The page has the price that the build page promised, with or without the discount."""
+        if TOTAL not in page.text:
+            raise Bad(GOOD_BUILD_STOPPED, f'{place} does not say {TOTAL}')
+        if self.has_discount and LOWER_PRICE not in page.text:
+            raise Bad(GOOD_BUILD_STOPPED, f'{place} does not say {LOWER_PRICE}')
+        if not self.has_discount and LOWER_PRICE in page.text:
+            raise Bad(
+                GOOD_BUILD_STOPPED, f'{place} says {LOWER_PRICE}, the build page does not')
 
     def open_checkout(self):
         """Go with the good build up to the page with "Place order"."""
@@ -194,8 +216,7 @@ class Browser:
         if page.path != '/checkout/payment-details/':
             raise Bad(sign, f'the checkout stops at {page.path}')
         page = self.open('/checkout/preview/')
-        if TOTAL not in page.text:
-            raise Bad(sign, f'{page.path} does not say {TOTAL}')
+        self.check_price(page, page.path)
         return page
 
     def sign_up(self):
@@ -233,11 +254,11 @@ def check_pages(browser):
 
 def check_good_build(browser):
     cart = browser.put_in_cart(GOOD_BUILD, GOOD_BUILD_STOPPED)
-    if TOTAL not in cart.text:
-        raise Bad(GOOD_BUILD_STOPPED, f'the cart does not say {TOTAL}')
+    browser.check_price(cart, 'the cart')
     page = browser.send(browser.open_checkout(), 'action', GOOD_BUILD_STOPPED)
-    if page.path != THANK_YOU or TOTAL not in page.text:
+    if page.path != THANK_YOU:
         raise Bad(GOOD_BUILD_STOPPED, f'"Place order" ends at {page.path}')
+    browser.check_price(page, 'the confirmation')
 
 
 def check_misfit(browser):

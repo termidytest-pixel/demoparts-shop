@@ -13,8 +13,8 @@
     "ask": [
       "Bash(git push *)",
       "Bash(*pip install *)",
-      "Bash(*manage.py migrate *)",
-      "Bash(*manage.py makemigrations *)"
+      "Bash(*manage.py migrate*)",
+      "Bash(*manage.py makemigrations*)"
     ],
     "deny": [
       "Read(//**/.env)",

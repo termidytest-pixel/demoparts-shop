@@ -304,6 +304,7 @@ class CommandTests(ShopTestCase):
     def test_command_does_not_touch_the_shop(self):
         limits.turn(False)
         shop = connection.connection
+        log = self.log_path.read_text()
         stock = list(StockRecord.objects.values_list('partner_sku', 'num_in_stock'))
         output, _ = self.run_command(self.answer, times=2)
         self.assertEqual(output.count('Right answers: 1 of 20'), 2)
@@ -314,6 +315,8 @@ class CommandTests(ShopTestCase):
         self.assertFalse(ProductReview.objects.exists())
         self.assertEqual(
             list(StockRecord.objects.values_list('partner_sku', 'num_in_stock')), stock)
+        # The copy imports all the parts; the log of the real shop says nothing of it.
+        self.assertEqual(self.log_path.read_text(), log)
 
     @override_settings(DEMOPARTS_ANTHROPIC_API_KEY='')
     def test_command_without_a_key_sends_nothing(self):

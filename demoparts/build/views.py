@@ -1,11 +1,11 @@
-"""The build page (R-06 to R-09, R-15 to R-17, R-31): one PC, put together from six kinds of parts.
+"""The build page (R-06 to R-09, R-15 to R-17, R-31, R-40): one PC, put together from six kinds of parts.
 
 The build lives only in the address: one parameter for each place, with the
 part number as its value. Every choice is a link to a new address.
 """
 from django.views.generic import TemplateView
 
-from demoparts.apps.basket.fit import CHECK_IS_BROKEN, check_choice, check_products
+from demoparts.apps.basket.fit import check_choice, check_products, is_broken
 from demoparts.build.parts import (
     PLACES, build_address, get_open_kind, get_parts, get_total)
 from demoparts.compat import (
@@ -81,12 +81,17 @@ class BuildView(TemplateView):
         fit_problems = check_products(part.product for part in chosen.values())
         reasons = {}
         for sku, part in parts[open_kind].items():
-            if CHECK_IS_BROKEN not in fit_problems:
+            if not is_broken(fit_problems):
                 reasons[sku] = check_choice(part.product, others)
-                if CHECK_IS_BROKEN in reasons[sku]:
-                    fit_problems = [CHECK_IS_BROKEN]
-        if CHECK_IS_BROKEN in fit_problems:
+                if is_broken(reasons[sku]):
+                    fit_problems = reasons[sku]
+        if is_broken(fit_problems):
             reasons = {}  # its text shows once, in place of all the others (R-17)
+
+        # None means no line: nothing to compare with, or a broken check (R-40).
+        fit_count = None
+        if others and not is_broken(fit_problems):
+            fit_count = sum(not problems for problems in reasons.values())
 
         # Missing data (R-05) does not mark a part as wrong.
         wrong_kinds = {
@@ -105,6 +110,7 @@ class BuildView(TemplateView):
             # The names that the drawing uses; a template cannot read 'power-supply'.
             drawing={kind.replace('-', '_'): place for kind, place in places.items()},
             open_place=places[open_kind],
+            fit_count=fit_count,
             choices=[
                 {
                     'part': part,
