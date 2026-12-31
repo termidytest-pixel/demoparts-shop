@@ -11,7 +11,13 @@
             </tr>
             {% for row in builds %}
                 <tr>
-                    <td class="text-break"><a href="{% url "saved_builds:open" pk=row.build.pk %}">{{ row.build.name }}</a></td>
+                    <td class="text-break"><a href="{% url "saved_builds:open" pk=row.build.pk %}">{{ row.build.name }}</a>
+                        <form method="post" action="{% url "saved_builds:rename" pk=row.build.pk %}" class="form-inline mt-1">
+                            {% csrf_token %}
+                            <input type="text" name="name" value="{{ row.build.name }}" class="form-control form-control-sm mr-1" maxlength="50" required autocomplete="off" aria-label="New name for {{ row.build.name }}">
+                            <button type="submit" class="btn btn-sm btn-secondary" aria-label="Rename {{ row.build.name }}">Rename</button>
+                        </form>
+                    </td>
                     <td>
                         {{ row.total|currency }}
                         {# The line of the build page, so both use the same words (R-33). #}

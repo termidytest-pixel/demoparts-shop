@@ -62,10 +62,11 @@ class SavedBuildTests(ShopTestCase):
         return [
             (unescape(name), total, lower, href, delete)
             for href, name, total, lower, delete in re.findall(
-                r'<td[^>]*><a href="([^"]*)">([^<]*)</a></td>'
+                r'<td[^>]*><a href="([^"]*)">([^<]*)</a>'
+                r'\s*<form method="post" action="[^"]*/rename/"(?:(?!</form>).)*</form>\s*</td>'
                 r'\s*<td>\s*([^<]*?)\s*(?:<p[^>]*>([^<]*)</p>\s*)?</td>'
                 r'\s*<td>\s*<form method="post" action="([^"]*)">',
-                page.content.decode())]
+                page.content.decode(), re.S)]
 
     def list(self):
         """[(name, total, address to open, address to delete), ...]"""
@@ -268,6 +269,107 @@ class SavedBuildTests(ShopTestCase):
         self.assertContains(self.client.get(reverse('customer:order-list')), link)
         self.assertContains(self.client.get(reverse('build')), link)
         self.assertContains(self.client.get(reverse('saved_builds:list')), link)
+
+    # Renaming
+
+    def rename_forms(self):
+        """{name: (address, name in the field)}"""
+        page = self.client.get(reverse('saved_builds:list'))
+        return {
+            unescape(name): (action, unescape(value))
+            for name, action, value in re.findall(
+                r'<td[^>]*><a href="[^"]*">([^<]*)</a>'
+                r'\s*<form method="post" action="([^"]*)"[^>]*>'
+                r'(?:(?!</form>).)*<input type="text" name="name" value="([^"]*)"'
+                r'(?:(?!</form>).)*>Rename</button>\s*</form>\s*</td>',
+                page.content.decode(), re.S)}
+
+    def rename(self, old, new):
+        """Write a new name next to the old one and click "Rename"."""
+        action, _ = self.rename_forms()[old]
+        page = self.client.post(action, {'name': new}, follow=True)
+        self.assertRedirects(page, reverse('saved_builds:list'))
+        return page
+
+    def test_r30_rename_stands_next_to_each_name(self):
+        self.sign_in()
+        name = '<b>"Mine" & yours</b>'
+        self.save('Games', *GOOD_BUILD)
+        self.save(name, 'CPU-0101')
+        forms = self.rename_forms()
+        self.assertEqual(
+            {listed: value for listed, (_, value) in forms.items()},
+            {'Games': 'Games', name: name})
+        self.assertEqual(len({action for action, _ in forms.values()}), 2)
+
+    def test_r30_rename_keeps_the_parts(self):
+        self.sign_in()
+        self.save('Games', *GOOD_BUILD)
+        self.save('Work', 'CPU-0101')
+        self.assertEqual(self.messages(self.rename('Work', ' Office ')), [])
+        self.assertEqual(self.totals(), [('Games', '$972.96'), ('Office', '$194.00')])
+        self.assert_build(self.open('Office'), 'CPU-0101')
+        self.assert_build(self.open('Games'), *GOOD_BUILD)
+        # The old name is free again.
+        self.assertNotContains(self.save('Work', 'CASE-0502'), QUESTION)
+
+    def test_r30_rename_to_a_taken_name_changes_nothing(self):
+        self.sign_in()
+        self.save('Games', *GOOD_BUILD)
+        self.save('Office', 'CPU-0101')
+        self.assertEqual(
+            self.messages(self.rename('Office', 'games')),
+            ['You already have a build with this name.'])
+        self.assertEqual(self.totals(), [('Games', '$972.96'), ('Office', '$194.00')])
+        self.assert_build(self.open('Office'), 'CPU-0101')
+        self.assert_build(self.open('Games'), *GOOD_BUILD)
+
+    def test_r30_rename_can_change_only_the_letter_case(self):
+        self.sign_in()
+        self.save('Office', 'CPU-0101')
+        for name in ('office', 'office'):
+            self.assertEqual(self.messages(self.rename(self.totals()[0][0], name)), [])
+            self.assertEqual(self.totals(), [('office', '$194.00')])
+
+    def test_r30_rename_to_the_name_of_another_customer(self):
+        self.sign_in()
+        self.save('Games', *GOOD_BUILD)
+        self.sign_in_other()
+        self.save('Work', 'CPU-0101')
+        self.assertEqual(self.messages(self.rename('Work', 'Games')), [])
+        self.assertEqual(self.totals(), [('Games', '$194.00')])
+
+    def test_r30_new_name_is_needed_and_not_too_long(self):
+        self.sign_in()
+        self.save('Work', 'CPU-0101')
+        for name, text in (
+                ('', 'Please write a name for this build.'),
+                ('   ', 'Please write a name for this build.'),
+                ('x' * 51, 'The name can have up to 50 characters.')):
+            with self.subTest(name=name):
+                self.assertEqual(self.messages(self.rename('Work', name)), [text])
+                self.assertEqual(self.totals(), [('Work', '$194.00')])
+        self.rename('Work', 'x' * 50)
+        self.assertEqual(self.totals(), [('x' * 50, '$194.00')])
+
+    def test_r30_other_customer_cannot_rename(self):
+        self.sign_in()
+        self.save('Games', *GOOD_BUILD)
+        address, _ = self.rename_forms()['Games']
+        self.assertEqual(self.client.get(address).status_code, 405)
+        self.sign_in_other()
+        self.assertEqual(self.client.post(address, {'name': 'Mine'}).status_code, 404)
+        self.assertEqual(SavedBuild.objects.get().name, 'Games')
+
+    def test_r30_rename_after_signing_out_leads_to_sign_in(self):
+        self.sign_in()
+        self.save('Games', *GOOD_BUILD)
+        address, _ = self.rename_forms()['Games']
+        self.client.logout()
+        self.assertRedirects(
+            self.client.post(address, {'name': 'Mine'}),
+            f"{reverse('customer:login')}?next={reverse('saved_builds:list')}")
+        self.assertEqual(SavedBuild.objects.get().name, 'Games')
 
     # Opening
 

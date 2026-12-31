@@ -120,6 +120,30 @@ class OpenSavedBuildView(LoginRequiredMixin, View):
         return redirect(build_address(PROCESSOR, skus))
 
 
+class RenameSavedBuildView(View):
+    http_method_names = ['post']
+
+    def post(self, request, pk):
+        address = reverse('saved_builds:list')
+        if not request.user.is_authenticated:  # signed out in another tab
+            return redirect_to_login(address, reverse('customer:login'))
+
+        build = get_object_or_404(SavedBuild, pk=pk, owner=request.user)
+        form = NameForm(request.POST)
+        if not form.is_valid():
+            for error in form.errors['name']:
+                messages.error(request, error)
+            return redirect(address)
+
+        build.name = form.cleaned_data['name']
+        try:
+            with transaction.atomic():
+                build.save()
+        except IntegrityError:
+            messages.error(request, 'You already have a build with this name.')
+        return redirect(address)
+
+
 class DeleteSavedBuildView(LoginRequiredMixin, View):
     http_method_names = ['post']
 
