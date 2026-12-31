@@ -29,8 +29,6 @@
                                     {% endfor %}
                                 </ul>
                                 <p class="build-total">Total: {{ turn.build.total|currency }}</p>
-                                {# Our code writes this line, not the model (R-33). #}
-                                {% include "oscar/build/partials/discount.html" with full_set_price=turn.build.full_set_price only %}
                                 <p class="soft">We do not sell drives and coolers.</p>
                                 {# Neither needs the model, so both stay when the assistant is closed (R-26). #}
                                 <form class="put" method="post" action="{% url "basket:put-build" %}">

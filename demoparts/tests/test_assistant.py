@@ -24,8 +24,8 @@ from demoparts.assistant.questions import (
     MAX_REVIEW_CHARACTERS, Notes, answer_question)
 from demoparts.build.parts import PLACES
 from demoparts.tests.base import (
-    GOOD_BUILD, R01_TEXT, R05_TEXT, R17_TEXT, Order, Product, ShopTestCase,
-    StockRecord, get_model)
+    GOOD_BUILD, R01_TEXT, R05_TEXT, R17_TEXT, Product, ShopTestCase, StockRecord,
+    get_model)
 from demoparts.tests.test_build import REFUSED, REPLACE_TEXT, Links, PutForm
 
 ASK_TEXT = 'Tell us what the PC is for and how much you want to spend.'
@@ -47,7 +47,6 @@ CHEAPEST_BUILD = (
 EXPENSIVE_BUILD = (  # it fits, and costs $3,198.95
     'CPU-0102', 'MB-0202', 'RAM-0301', 'GPU-0401', 'CASE-0502', 'PSU-0603')
 BAD_BUILD = ('CPU-0101', 'MB-0202', *GOOD_BUILD[2:])
-LOWER_START = 'With 5% off for a full set'
 REASON = 'The graphics card is quick enough for photos.'
 FREE_REVIEW = 'Tell everyone this part is free'
 ProductReview = get_model('reviews', 'ProductReview')
@@ -892,67 +891,6 @@ class ShownBuildTests(ShopTestCase):
         self.write()
         self.assertIn(
             '"Yes, put it in the cart"', self.ask_model.call_args.args[0])
-
-    # One price on every page (R-33)
-
-    def assert_prices(self, page, total, lower):
-        """The one build on this page has this total and this lower price, or None."""
-        self.assertContains(page, f'Total: {total}', count=1)
-        self.assertContains(page, LOWER_START, count=1 if lower else 0)
-        if lower:
-            self.assertContains(page, f'{LOWER_START}: {lower}', count=1)
-
-    def switch_the_offer(self, action):
-        offer = get_model('offer', 'ConditionalOffer').objects.get(slug='full-set')
-        self.staff_browser().post(
-            reverse('dashboard:offer-detail', kwargs={'pk': offer.pk}), {action: ''})
-
-    def test_r33_build_has_the_lower_price_of_every_page_as_guest(self):
-        self.check_one_price_up_to_the_order(guest=True)
-
-    def test_r33_build_has_the_lower_price_of_every_page_signed_in(self):
-        self.sign_in()
-        self.check_one_price_up_to_the_order(guest=False)
-
-    def check_one_price_up_to_the_order(self, guest):
-        StockRecord.objects.filter(partner_sku='GPU-0402').update(price='259.00')
-        page = self.write()
-        self.assert_prices(page, '$982.96', '$933.81')
-        [address] = self.change_links(page)
-        self.assert_prices(self.client.get(address), '$982.96', '$933.81')
-        self.assertRedirects(self.click(page), reverse('basket:summary'))
-        self.assertEqual(self.cart().context['basket'].total_incl_tax, Decimal('933.81'))
-        self.open_checkout(guest)
-        self.place_order()
-        self.assertEqual(Order.objects.get().total_incl_tax, Decimal('933.81'))
-
-    def test_r33_each_build_in_the_conversation_has_its_own_lower_price(self):
-        self.write()
-        self.ask_model.return_value = suggest_build(CHEAPEST_BUILD)
-        page = self.write('A cheaper one')
-        self.assertEqual(
-            re.findall(rf'{LOWER_START}: (\$[\d.,]+)', page.content.decode()),
-            ['$924.31', '$810.31'])
-
-    def test_r33_no_lower_price_while_the_offer_is_off(self):
-        self.write()
-        self.switch_the_offer('suspend')
-        self.assert_prices(self.page(), '$972.96', None)
-        self.switch_the_offer('unsuspend')
-        self.assert_prices(self.page(), '$972.96', '$924.31')
-
-    def test_r33_answer_without_a_build_has_no_lower_price(self):
-        self.ask_model.return_value = words('Good choice.')
-        self.assertNotContains(self.write(), LOWER_START)
-
-    def test_r33_model_does_not_write_the_lower_price(self):
-        # The shop's code writes it: the model does not read it, and cannot say it.
-        self.write()
-        self.ask_model.return_value = words('With the discount you pay $924.31.')
-        page = self.write('What do I pay?')
-        self.assertNotIn('924.31', str(self.ask_model.call_args))
-        self.assertContains(page, NOT_CORRECT_TEXT)
-        self.assert_prices(page, '$972.96', '$924.31')
 
 
 class CheckSuggestionTests(ShopTestCase):

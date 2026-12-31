@@ -1,7 +1,7 @@
 """The discount for a full set (R-31): how much it is, and if staff have it on.
 
-The build page, the list of saved builds, "Help me choose" and the offer in the
-cart (models.py) all count it here.
+The build page, the list of saved builds and the offer in the cart (models.py)
+all count it here.
 """
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -32,8 +32,8 @@ def is_offer_on():
 def get_full_set_price(chosen, fit_problems=None):
     """Return the lower price of the build {kind: part}, or None if it has none.
 
-    The build page, the list of saved builds and "Help me choose" all ask here,
-    so they always agree (R-33). A caller that knows the fit problems passes them; without
+    The build page and the list of saved builds both ask here, so they always
+    agree (R-33). A caller that knows the fit problems passes them; without
     them the fit is checked here, and only for a build with all six kinds.
     """
     if len(chosen) != len(PLACES):
