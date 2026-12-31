@@ -527,6 +527,33 @@ class BuildPageTests(ShopTestCase):
         self.assert_build()
         self.assertContains(self.page, START_TEXT, count=1)
 
+    def test_r06_start_over_empties_the_build_and_keeps_the_cart(self):
+        self.add('CPU-0103')
+        self.go(reverse('build'))
+        self.choose('CPU-0101', 'MB-0202')
+        self.assert_build('CPU-0101', 'MB-0202')
+        [(href, text)] = self.links('start-over')
+        self.assertEqual(text, 'Start over')
+        self.go(href)
+        self.assert_build()
+        self.assert_missing(*PLACES)
+        self.assert_no_problems()
+        self.assert_total('$0.00')
+        self.assertContains(self.page, START_TEXT, count=1)
+        self.assertNotContains(self.page, 'Start over')
+        self.assert_cart(CPU_0103=1)
+
+    def test_r06_start_over_stands_under_the_title_from_the_first_part(self):
+        self.assertNotContains(self.page, 'Start over')
+        for skus in (['CASE-0502'], GOOD_BUILD):
+            with self.subTest(skus=skus):
+                self.choose(*skus)
+                self.assertContains(self.page, 'Start over', count=1)
+                html = self.page.content.decode()
+                self.assertLess(
+                    html.index('<h1>Build your PC</h1>'), html.index('Start over'))
+                self.assertLess(html.index('Start over'), html.index('<div class="mat">'))
+
     def test_r06_part_numbers_in_lists_and_your_build(self):
         listed = []
         for place in PLACES:

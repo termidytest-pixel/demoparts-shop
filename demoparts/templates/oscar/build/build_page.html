@@ -16,7 +16,8 @@
         <section>
             {% include "oscar/partials/alert_messages.html" %}
             <h1>Build your PC</h1>
-            {% if not has_parts %}<p class="start">New to this? Start with the processor, then choose the other parts in any order. We tell you at once if two parts do not fit.</p>{% endif %}
+            {# The build lives only in the address, so the address without parts is an empty build. #}
+            <p class="start">{% if has_parts %}<a class="start-over" href="{% url "build" %}">Start over</a>{% else %}New to this? Start with the processor, then choose the other parts in any order. We tell you at once if two parts do not fit.{% endif %}</p>
             {% for sku in unknown %}
                 <p class="problem unknown everywhere">We do not sell {{ sku }}.</p>
             {% endfor %}
