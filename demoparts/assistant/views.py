@@ -6,6 +6,7 @@ from django.views.generic import TemplateView, View
 
 from demoparts.assistant import conversation as conversations
 from demoparts.assistant import limits
+from demoparts.assistant.builds import get_lower_prices
 
 
 class AssistantView(TemplateView):
@@ -33,6 +34,10 @@ class AssistantView(TemplateView):
         return redirect(f"{reverse('assistant')}#latest")
 
     def show(self, conversation, is_available, text, is_too_long=False):
+        with_build = [turn for turn in conversation.turns if turn.build]
+        prices = get_lower_prices([turn.build for turn in with_build])
+        for turn, price in zip(with_build, prices):
+            turn.full_set_price = price
         return self.render_to_response(self.get_context_data(
             turns=conversation.turns, is_full=conversation.is_full,
             is_available=is_available, text=text, is_too_long=is_too_long))

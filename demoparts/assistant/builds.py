@@ -1,8 +1,9 @@
 """Checks the build that the model suggests, before the customer sees it (R-20, R-21).
 
-Like questions.py, this code never gets the page request.
+It also finds the lower price of the builds that the customer saw (R-33). Like
+questions.py, this code never gets the page request.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from heapq import heappop, heappush
 from itertools import count
@@ -12,6 +13,7 @@ from oscar.core.loading import get_class
 from demoparts.apps.basket.fit import CHECK_IS_BROKEN, check_products
 from demoparts.build.parts import PLACES, build_address, get_parts
 from demoparts.compat import PROCESSOR
+from demoparts.discount.full_set import get_full_set_price
 
 Selector = get_class('partner.strategy', 'Selector')
 
@@ -125,6 +127,23 @@ def check_suggestion(values):
                 part.product.get_absolute_url())
             for kind, part in zip(PLACES, chosen)),
         reason=reason.strip()))
+
+
+def get_lower_prices(builds):
+    """Return the price with the discount for each shown build, or None (R-33).
+
+    It belongs to the total that the customer sees, so it is counted from the
+    prices of the build. Whether there is a discount is asked now: staff can
+    switch the offer off, and we can stop selling a part.
+    """
+    if not builds:
+        return []
+    parts = get_parts(Selector().strategy())
+    return [
+        get_full_set_price({
+            shown.kind: replace(parts[shown.kind][shown.sku], price=shown.price)
+            for shown in build.parts if shown.sku in parts[shown.kind]})
+        for build in builds]
 
 
 def read_limit(value):
