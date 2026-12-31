@@ -23,6 +23,9 @@ PageTitleMixin = get_class('customer.mixins', 'PageTitleMixin')
 # partials/saved_builds.html then asks if they want to replace that build.
 TAKEN_PARAMETER = 'taken'
 
+# In the address of the list: the number of the build whose name can be changed.
+RENAME_PARAMETER = 'rename'
+
 
 class NameForm(forms.Form):
     name = forms.CharField(max_length=NAME_LENGTH, error_messages={
@@ -83,6 +86,7 @@ class SavedBuildsView(LoginRequiredMixin, PageTitleMixin, TemplateView):
     active_tab = 'saved-builds'
 
     def get_context_data(self, **kwargs):
+        renamed = self.request.GET.get(RENAME_PARAMETER)
         parts = get_parts(self.request.strategy)
         builds = []
         for build in self.request.user.saved_builds.prefetch_related('parts'):
@@ -94,6 +98,7 @@ class SavedBuildsView(LoginRequiredMixin, PageTitleMixin, TemplateView):
                 'build': build,
                 'total': get_total(part.price for part in chosen.values()),
                 'full_set_price': get_full_set_price(chosen),
+                'is_open': str(build.pk) == renamed,
             })
         return super().get_context_data(builds=builds, **kwargs)
 
@@ -118,6 +123,29 @@ class OpenSavedBuildView(LoginRequiredMixin, View):
             if part.is_sold_out:
                 messages.warning(request, f'{part.name} is sold out.')
         return redirect(build_address(PROCESSOR, skus))
+
+
+class RenameSavedBuildView(LoginRequiredMixin, View):
+    http_method_names = ['post']
+
+    def post(self, request, pk):
+        build = get_object_or_404(SavedBuild, pk=pk, owner=request.user)
+        address = reverse('saved_builds:list')
+        field_address = f'{address}?{urlencode({RENAME_PARAMETER: pk})}'
+        form = NameForm(request.POST)
+        if not form.is_valid():
+            for error in form.errors['name']:
+                messages.error(request, error)
+            return redirect(field_address)
+
+        build.name = form.cleaned_data['name']
+        try:
+            with transaction.atomic():
+                build.save()
+        except IntegrityError:
+            messages.error(request, 'You already have a build with this name.')
+            return redirect(field_address)
+        return redirect(address)
 
 
 class DeleteSavedBuildView(LoginRequiredMixin, View):
