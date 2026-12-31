@@ -11,6 +11,7 @@
 .build-page h2 { font-size:24px; line-height:1.4; font-weight:700; margin:4px 0 14px; }
 .build-page h2.chosen { margin:18px 0 0; }
 .build-page .start { max-width:660px; margin-bottom:12px; }
+.build-page .start-over { text-decoration:underline; }
 .build-page .problem { max-width:660px; background:var(--badbg); color:var(--bad); font-weight:600; border-radius:8px; padding:12px 14px; margin-bottom:12px; }
 .build-page .problem.unknown { background:#fff1b8; color:var(--ink); }  /* R-05 does not stop the customer, so it is not red */
 
