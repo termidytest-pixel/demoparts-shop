@@ -15,7 +15,7 @@ We check both numbers before we open, on a list of builds whose right answers th
 ## Wishes
 
 **Build page**
-- **B-1** One page has six places: processor, motherboard, memory, graphics card, case, power supply. The customer fills them in any order, sees the total price, and puts the whole build in the cart with one click.
+- **B-1** One page has six places: processor, motherboard, memory, graphics card, case, power supply. The customer fills them in any order, sees the total price, and puts the whole build in the cart with one click. The page says where a beginner can start, and one click empties it.
 - **B-2** Parts that do not fit the build stay visible, with the reason next to them.
 - **B-3** We check five things:
   1. the processor fits the motherboard;
@@ -40,7 +40,7 @@ We check both numbers before we open, on a list of builds whose right answers th
 - **B-33** The search also finds parts by their kind and by their socket or memory type, such as "motherboard" or "AM5".
 
 **Second request**
-- **B-30** A signed-in customer saves a build under a name and opens it again later. The list in the account shows the name of each saved build and its total at today's prices.
+- **B-30** A signed-in customer saves a build under a name and opens it again later. The list in the account shows the name of each saved build and its total at today's prices. The customer can change the name.
 - **B-31** A full set, all six parts that fit each other, costs 5% less.
 - **B-32** When only one piece of a part is left, the customer sees it before they choose it.
 
