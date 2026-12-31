@@ -37,6 +37,7 @@ The product owner changed the decision. It is now [rule R-27](docs/fsd.md), chec
 ## What is next
 - The size of the power supply is not checked against the case. Such a PC can still be ordered.
 - On "Build your PC", parts that fit could come first in the lists. It is an idea from a draft of Claude; nobody has decided it.
+- The alert about a broken fit check is an email, and our server cannot send emails yet. There the error stands only in the log.
 
 ## Try it
 ```sh

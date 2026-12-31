@@ -314,6 +314,8 @@ class CommandTests(ShopTestCase):
         self.assertFalse(ProductReview.objects.exists())
         self.assertEqual(
             list(StockRecord.objects.values_list('partner_sku', 'num_in_stock')), stock)
+        # The copy imports all the parts; the log of the real shop says nothing of it.
+        self.assertFalse(self.log_path.exists())
 
     @override_settings(DEMOPARTS_ANTHROPIC_API_KEY='')
     def test_command_without_a_key_sends_nothing(self):

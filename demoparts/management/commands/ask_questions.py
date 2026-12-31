@@ -3,6 +3,7 @@
 It costs real money at Anthropic. The questions go to a copy of the shop in
 memory, with its own limit of the day, so the shop itself is not touched.
 """
+import logging
 from collections import Counter
 from contextlib import contextmanager
 from decimal import Decimal
@@ -38,8 +39,10 @@ def copy_of_the_shop():
     copy.settings_dict['NAME'] = ':memory:'
     connections['default'] = copy
     ContentType.objects.clear_cache()  # it remembers rows of the other database
+    quiet = mock.patch.object(  # nothing here happens in the real shop
+        logging.getLogger('demoparts.shop_log'), 'handlers', [logging.NullHandler()])
     try:
-        with temporary_index():
+        with temporary_index(), quiet:
             call_command('migrate', verbosity=0, interactive=False)
             call_command('import_parts', verbosity=0, stdout=StringIO())
             set_up_shop()
