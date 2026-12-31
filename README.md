@@ -2,7 +2,7 @@
 
 A demo shop for PC parts that stops an order when the parts do not fit together. It is the practice project of a course: how does a team work when Claude, an AI model, writes the code and a person decides?
 
-**There is no public address, and nothing was released.** The shop has run only on our own machine, without real customers.
+**Open it:** https://d2xhdmhluo68he.cloudfront.net (version 1.1, the assistant is switched off there). Nothing is sold: there are no real customers, and every order is a test.
 
 ## The problem
 Somebody who builds their first PC does not know which parts fit together. An ordinary shop sells them a processor and a motherboard that do not fit. Ours did too at the start ([base check](docs/base-check.md)).
@@ -27,7 +27,7 @@ The product owner changed the decision. It is now [rule R-27](docs/fsd.md), chec
 ## What is test data
 - **Parts:** 31 real products. The data and 30 of the prices come from the makers' pages, read on 2026-12-27; one price is invented ([list](data/parts.csv)). We have no connection with the makers.
 - **Invented:** the stock, the customers, their orders and the reviews in the 20 questions.
-- **Exercises:** where our documents speak of "the public shop" or a bad release, we were practising.
+- **An exercise:** we released a bad parts list on purpose, and went back.
 
 ## Who did what
 - **Claude** wrote the code, the tests and the drafts of the documents, including this page. Three of its instructions in `.claude/skills/` are borrowed, with their licences.
@@ -37,7 +37,6 @@ The product owner changed the decision. It is now [rule R-27](docs/fsd.md), chec
 ## What is next
 - The size of the power supply is not checked against the case. Such a PC can still be ordered.
 - Beginners do not know where to start on "Build your PC". We have not decided what to change.
-- A first real release, by the steps in [release.md](docs/release.md).
 
 ## Try it
 ```sh
