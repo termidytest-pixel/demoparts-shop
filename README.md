@@ -14,7 +14,7 @@ Somebody who builds their first PC does not know which parts fit together. An or
 
 ## How we know that it works
 - **Rules:** 34 [written rules](docs/fsd.md) with examples, and a [table](docs/traceability.md) from each wish to its tests.
-- **Tests:** 470 automatic tests pass. They never use the real AI model.
+- **Tests:** 484 automatic tests pass. They never use the real AI model.
 - **The assistant, with the real model:** 20 fixed questions; the goal is at least 18 right in every run. One of the first four runs had only 17. After one clearer instruction, three runs had 19, 18 and 20. That is few: [the results](docs/plans/SHOP-68/results.md) say what they do not prove. The shop has changed since then, and we have not asked the questions again.
 
 ## One failure
@@ -36,10 +36,11 @@ The product owner changed the decision. It is now [rule R-27](docs/fsd.md), chec
 
 ## What is next
 - The size of the power supply is not checked against the case. Such a PC can still be ordered.
-- Beginners do not know where to start on "Build your PC". We have not decided what to change.
+- On "Build your PC", parts that fit could come first in the lists. It is an idea from a draft of Claude; nobody has decided it.
 
 ## Try it
 ```sh
+git clone https://github.com/termidytest-pixel/demoparts-shop.git && cd demoparts-shop
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python manage.py migrate
@@ -51,3 +52,6 @@ python manage.py runserver
 Open http://127.0.0.1:8000/build-your-pc/. The assistant is off and needs your own key.
 
 More: [our story](STORY.md), one line per stage.
+
+## Licence
+MIT, see [LICENSE](LICENSE). The files taken from Django Oscar keep its BSD licence (`licenses/django-oscar.txt`), and the three borrowed skills in `.claude/skills/` keep their own.
